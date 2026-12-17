@@ -43,3 +43,54 @@
 #root {
   width: 100%;
 }
+
+@layer components {
+  .brand-art {
+    mask-image: linear-gradient(transparent, black 50%), linear-gradient(to right, transparent, black, transparent);
+    mask-composite: intersect;
+  }
+
+  .primary, .picker, .choice, .icon-button {
+    @apply inline-flex min-h-11 items-center justify-center rounded-lg;
+  }
+
+  .primary {
+    @apply gap-2 bg-blue-600 px-4 font-semibold text-white enabled:hover:bg-blue-500 disabled:cursor-not-allowed disabled:bg-zinc-700 disabled:text-zinc-400;
+  }
+
+  .picker {
+    @apply flex-1 gap-1.5 px-1 text-sm sm:max-w-48 sm:gap-2 sm:text-base;
+  }
+
+  .picker:not(.primary) {
+    @apply border border-zinc-600 bg-zinc-800 hover:border-blue-400 hover:bg-zinc-700;
+  }
+
+  .picker:not(.primary) svg {
+    @apply shrink-0 text-blue-300;
+  }
+
+  .choice {
+    @apply text-zinc-200;
+  }
+
+  .choice.tile, input.choice {
+    @apply bg-white/7;
+  }
+
+  button.choice[aria-pressed="false"]:hover {
+    @apply bg-white/12;
+  }
+
+  .choice[aria-pressed="true"], .choice[data-selected="true"] {
+    @apply bg-blue-500/20 text-blue-200 ring-1 ring-inset ring-blue-400;
+  }
+
+  .icon-button {
+    @apply min-w-10 shrink-0 text-zinc-300 enabled:hover:bg-white/10 enabled:hover:text-white disabled:cursor-default disabled:opacity-30;
+  }
+
+  kbd {
+    @apply inline-block min-w-6 rounded border border-zinc-600 bg-white/5 px-1.5 text-center font-sans text-xs leading-5 text-zinc-300;
+  }
+}

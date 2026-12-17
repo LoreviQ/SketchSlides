@@ -27,6 +27,8 @@ async function scanFolder(handle: FileSystemDirectoryHandle): Promise<File[]> {
 export function useFileManager(runApp: boolean, setRunApp: (running: boolean) => void) {
     const [selection, setSelection] = useState<Selection | null>(null);
     const [isDragging, setIsDragging] = useState(false);
+    const [selectionProgress, setSelectionProgress] = useState("");
+    const [selectionError, setSelectionError] = useState("");
     const selectionId = useRef(0);
     const imageFiles = selection?.files ?? [];
     const selectedFolder = selection && {
@@ -43,18 +45,23 @@ export function useFileManager(runApp: boolean, setRunApp: (running: boolean) =>
             try {
                 const handle = await getLastFolder();
                 if (!handle || !active || selectionId.current) return;
+                setSelectionProgress("Reading folder…");
                 const files = await scanFolder(handle);
                 if (active && !selectionId.current && files.length) {
                     setSelection({ name: handle.name, files, dirHandle: handle });
                 }
             } catch {
                 // The user can revoke access or disable IndexedDB at any time.
+            } finally {
+                if (active && !selectionId.current) setSelectionProgress("");
             }
         }
-        if ("showDirectoryPicker" in window) void restoreFolder();
+        if (typeof window.showDirectoryPicker === "function") void restoreFolder();
         window.launchQueue?.setConsumer(async ({ files: handles }) => {
             if (!active || !handles.length) return;
             const id = ++selectionId.current;
+            setSelectionProgress("");
+            setSelectionError("");
             try {
                 const files = (await Promise.all(handles.map(handle => handle.getFile()))).filter(isImage);
                 if (!active || id !== selectionId.current || !files.length) return;
@@ -69,20 +76,41 @@ export function useFileManager(runApp: boolean, setRunApp: (running: boolean) =>
 
     const handleFolderSelect = async () => {
         const id = ++selectionId.current;
+        setSelectionError("");
+        setSelectionProgress("Reading folder…");
         try {
             const dirHandle = await window.showDirectoryPicker();
             const files = await scanFolder(dirHandle);
             if (id !== selectionId.current) return;
-            if (!files.length) return alert("No supported images found in the selected folder.");
+            if (!files.length) return setSelectionError("No supported images in this folder. Try another folder.");
+            // Finish persistence before showing the result, even if the user reloads immediately.
+            await saveLastFolder(dirHandle).catch(() => {});
+            if (id !== selectionId.current) return;
             setRunApp(false);
             setSelection({ name: dirHandle.name, files, dirHandle });
-            // Persistence is optional. A storage failure doesn't invalidate the selection.
-            void saveLastFolder(dirHandle).catch(() => {});
         } catch (error) {
-            if (!(error instanceof Error && error.name === "AbortError")) {
-                alert("Could not read the selected folder.");
+            if (id === selectionId.current && !(error instanceof Error && error.name === "AbortError")) {
+                setSelectionError("Could not read this folder. Try selecting individual files.");
+            }
+        } finally {
+            if (id === selectionId.current) setSelectionProgress("");
+        }
+    };
+
+    const clearSelection = async () => {
+        const id = ++selectionId.current;
+        setSelectionError("");
+        if (selection?.dirHandle) {
+            setSelectionProgress("Clearing selection…");
+            try {
+                await saveLastFolder(null);
+            } catch {
+                if (id === selectionId.current) setSelectionError("Could not forget the folder in browser storage.");
             }
         }
+        if (id !== selectionId.current) return;
+        setSelectionProgress("");
+        setSelection(null);
     };
 
     const handleFileSelect = () => {
@@ -92,8 +120,10 @@ export function useFileManager(runApp: boolean, setRunApp: (running: boolean) =>
         input.accept = Array.from(imageTypes).join(",");
         input.onchange = () => {
             const files = Array.from(input.files ?? []).filter(isImage);
-            if (!files.length) return alert("No supported images selected.");
+            if (!files.length) return setSelectionError("Select supported images such as JPG, PNG or WebP.");
             selectionId.current++;
+            setSelectionProgress("");
+            setSelectionError("");
             setRunApp(false);
             setSelection({ name: "Selected Files", files, dirHandle: null });
         };
@@ -115,8 +145,10 @@ export function useFileManager(runApp: boolean, setRunApp: (running: boolean) =>
             setIsDragging(false);
             if (runApp) return;
             const files = Array.from(event.dataTransfer?.files ?? []).filter(isImage);
-            if (!files.length) return alert("No supported images found in drop.");
+            if (!files.length) return setSelectionError("Drop image files such as JPG, PNG or WebP.");
             selectionId.current++;
+            setSelectionProgress("");
+            setSelectionError("");
             setSelection({ name: "Dropped Files", files, dirHandle: null });
         };
         document.addEventListener("drop", handleDrop);
@@ -156,5 +188,8 @@ export function useFileManager(runApp: boolean, setRunApp: (running: boolean) =>
         }
     };
 
-    return { selectedFolder, imageFiles, isDragging, handleFolderSelect, handleFileSelect, deleteFile };
+    return {
+        selectedFolder, imageFiles, isDragging, selectionProgress, selectionError,
+        handleFolderSelect, handleFileSelect, clearSelection, deleteFile,
+    };
 }

@@ -53,17 +53,7 @@ export function useImageManagement() {
         }
     }
 
-    function showImageInfo() {
-        const fullPath = currentFile.webkitRelativePath || currentFile.name;
-
-        return `File Information:
-    - Name: ${fullPath}
-    - Type: ${currentFile.type}
-    - Size: ${(currentFile.size / (1024 * 1024)).toFixed(2)} MB
-    - Last Modified: ${new Date(currentFile.lastModified).toLocaleString()}`;
-    }
-
-    return { currentFile, orderIndex, intervalIndex, isDeleting, next, prev, deleteCurrentImage, showImageInfo };
+    return { currentFile, orderIndex, intervalIndex, isDeleting, next, prev, deleteCurrentImage };
 }
 
 // Generate a random order of indices for an array of length

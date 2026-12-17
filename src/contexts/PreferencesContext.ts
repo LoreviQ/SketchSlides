@@ -15,13 +15,3 @@ export function usePreferences() {
     }
     return context;
 }
-
-export function preferenceUpdater<K extends keyof UserPreferences>(
-    key: K,
-    updatePreferences: (updates: Partial<UserPreferences>) => void
-) {
-    // Return a function that updates the preference
-    return (value: UserPreferences[K]) => {
-        updatePreferences({ [key]: value });
-    };
-}

@@ -1,4 +1,4 @@
-import { FixedTime, SessionType } from "../types/session";
+import { FixedTime } from "../types/session";
 
 export function fixedTimeToMS(fixedTime: FixedTime, customSeconds: number | null): number {
     switch (fixedTime) {
@@ -16,16 +16,5 @@ export function fixedTimeToMS(fixedTime: FixedTime, customSeconds: number | null
             return 600000;
         case FixedTime.Other:
             return (customSeconds ?? 30) * 1000;
-    }
-}
-
-export function sessionTypeToDescription(sessionType: SessionType): string {
-    switch (sessionType) {
-        case SessionType.Fixed:
-            return "Practice mode has a fixed interval timer.\nYou can pause whenever you like.";
-        case SessionType.Schedule:
-            return "Class mode is a 1 hour session.\nStarts with small intervals and ramps up over time.";
-        case SessionType.Relaxed:
-            return "Relaxed mode has no timer.\nYou decide when to advance to the next image.";
     }
 }
