@@ -10,7 +10,7 @@ Try it now at [sketchslides.oliver.tj](https://sketchslides.oliver.tj)
   - Customizable timing for each slide
   - Image flipping
   - Greyscale mode
-  - 3x3 grid overlay
+  - A 3×3 grid that fits the image as the window resizes
   - Optional timer display and sound cues
 
 - ⚡ **Modern Web Features**
@@ -61,11 +61,12 @@ Try it now at [sketchslides.oliver.tj](https://sketchslides.oliver.tj)
    - Click "Select Folder" (on supported browsers)
    - Or use "Select Files" to choose individual images
    - Alternatively, drag and drop your images
+   - Use **Clear selection** to start over. Clearing a selected folder also forgets it in this browser and leaves your files intact.
 
 2. **Choose Session Type**
-   - Fixed: Set consistent intervals (30s, 1min, 2min, or custom)
-   - Schedule: Create custom interval sequences
-   - Relaxed: Manual control with no timer
+   - **Fixed** uses a preset or custom duration for every image.
+   - **Schedule** lets you add, edit and reorder intervals. Choose **Save Changes** to keep a schedule or **Cancel** to discard the draft.
+   - **Relaxed** lets you move at your own pace without a timer.
 
 3. **Customize Your Experience**
    - Toggle image modifications (flip, greyscale)
@@ -74,7 +75,7 @@ Try it now at [sketchslides.oliver.tj](https://sketchslides.oliver.tj)
    - Configure window resize behavior (in standalone mode)
 
 4. **During the Slideshow**
-   - Use on-screen controls or keyboard shortcuts
+   - Click or tap the image to show or hide controls
    - Access image information
    - Pause/resume the timer
    - Navigate between images
@@ -82,10 +83,10 @@ Try it now at [sketchslides.oliver.tj](https://sketchslides.oliver.tj)
 
 ## Keyboard Shortcuts
 
-- `Left Arrow`: Previous image
-- `Right Arrow`: Next image
-- `Space`: Pause/Resume
-- `Esc`: Exit slideshow
+- Use `Left Arrow` and `Right Arrow` to move between images.
+- Press `Space` to pause or resume a timed session.
+- Press `Enter` to show or hide the controls. Use `Tab` to focus a control, then `Space` or `Enter` to activate it.
+- Press `Esc` to exit the slideshow.
 
 ## Privacy and file access
 

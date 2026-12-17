@@ -1,407 +1,255 @@
-import { useEffect, useState } from "react";
-
-import type { SelectedFolder } from "../types/preferences";
-import { usePreferences, preferenceUpdater } from "../contexts/PreferencesContext";
-import { SessionType, FixedTime, CustomSchedule, IntervalGroup } from "../types/session";
 import {
-    ToggleButton,
-    InputButton,
-    ActionButton,
-    ScheduleButton,
-    IntervalGroupButton,
-    NewIntervalButton,
-} from "../components/buttons";
+    ClockIcon,
+    FolderOpenIcon,
+    HandRaisedIcon,
+    ListBulletIcon,
+    PhotoIcon,
+    XMarkIcon,
+} from "@heroicons/react/24/outline";
+import { PlayIcon } from "@heroicons/react/24/solid";
+import { usePreferences } from "../contexts/PreferencesContext";
+import { SessionType, FixedTime } from "../types/session";
 import { enableAlerts } from "../utils/alerts";
 import { formatFileSize } from "../utils/formatters";
-import { sessionTypeToDescription } from "../utils/session";
 import { useApp } from "../contexts/AppContext";
 import { DragAndDropOverlay, Hero } from "../components/style";
+import ScheduleSettings from "../components/ScheduleSettings";
+
+const modeIcons = {
+    [SessionType.Fixed]: ClockIcon,
+    [SessionType.Schedule]: ListBulletIcon,
+    [SessionType.Relaxed]: HandRaisedIcon,
+};
 
 export default function Settings() {
-    const { preferences } = usePreferences();
-    const { selectedFolder, handleFolderSelect, handleFileSelect, isDragging, setRunApp } = useApp();
+    const { preferences, updatePreferences } = usePreferences();
+    const { selectedFolder, isDragging, selectionProgress, setRunApp } = useApp();
+    const { sessionType, fixedTime, customFixedTime } = preferences;
+    const invalidTime =
+        sessionType === SessionType.Fixed &&
+        fixedTime === FixedTime.Other &&
+        (!customFixedTime || !Number.isSafeInteger(customFixedTime * 1000));
 
-    const runApp = () => {
-        if (!selectedFolder) {
-            alert("Please select a folder first");
-            return;
-        }
-        if (preferences.sessionType === SessionType.Fixed && preferences.fixedTime === FixedTime.Other &&
-            (!preferences.customFixedTime || !Number.isSafeInteger(preferences.customFixedTime * 1000))) {
-            alert("Please enter a positive custom time in seconds.");
-            return;
-        }
-        if (preferences.sessionType !== SessionType.Relaxed && !preferences.mute) enableAlerts();
+    function start() {
+        if (sessionType !== SessionType.Relaxed && !preferences.mute) enableAlerts();
         setRunApp(true);
-    };
+    }
+
+    const startButton = (
+        <div className="text-center">
+            <button
+                className="primary w-full min-h-12 text-base"
+                disabled={!selectedFolder || !!selectionProgress || invalidTime}
+                onClick={start}
+            >
+                <PlayIcon className="size-5" />
+                Start
+            </button>
+            <div className="mt-4 text-xs text-zinc-400 min-[360px]:text-sm">
+                <p className="pointer-fine:hidden">Tap the image to show controls.</p>
+                <p className="hidden flex-wrap justify-center gap-x-3 gap-y-2 min-[360px]:gap-x-5 pointer-fine:flex">
+                    <span>
+                        <kbd>←</kbd> <kbd>→</kbd> Navigate
+                    </span>
+                    {sessionType !== SessionType.Relaxed && (
+                        <span>
+                            <kbd>Space</kbd> Pause
+                        </span>
+                    )}
+                    <span className="hidden sm:inline">
+                        <kbd>Enter</kbd> Controls
+                    </span>
+                    <span>
+                        <kbd>Esc</kbd> Exit
+                    </span>
+                </p>
+            </div>
+        </div>
+    );
 
     return (
-        <>
+        <div className="mx-auto flex min-h-dvh max-w-2xl flex-col px-4 pb-5 sm:px-8">
             {isDragging && <DragAndDropOverlay />}
-            <div className="w-full flex justify-center sm:px-6">
-                <div className="w-full min-h-dvh max-w-2xl p-4 sm:p-6 flex flex-col gap-4">
-                    <div className="flex-grow space-y-4">
-                        <Hero />
-                        {"showDirectoryPicker" in window ? (
-                            <ActionButton onClick={handleFolderSelect} label="Select Folder" colour="bg-blue-600" />
-                        ) : (
-                            <ActionButton onClick={handleFileSelect} label="Select Files" colour="bg-blue-600" />
-                        )}
-                        <FolderDetails selectedFolder={selectedFolder} />
-                        <hr className="border-gray-700" />
-                        <SessionToggle />
-                        <SessionTypeCard />
-                        <ActionButton onClick={runApp} label="Start" colour="bg-green-700" />
+            <Hero />
+            <main className="space-y-6 text-left">
+                <ImageSelection />
+                <fieldset>
+                    <legend className="mb-2.5 font-semibold">Session type</legend>
+                    <div className="grid grid-cols-3 gap-1 rounded-xl bg-black/25 p-1">
+                        {Object.values(SessionType).map((mode) => {
+                            const Icon = modeIcons[mode];
+                            return (
+                                <button
+                                    key={mode}
+                                    className="choice gap-2 text-sm sm:text-base"
+                                    aria-pressed={sessionType === mode}
+                                    onClick={() => updatePreferences({ sessionType: mode })}
+                                >
+                                    <Icon className="hidden size-5 min-[390px]:block" />
+                                    {mode}
+                                </button>
+                            );
+                        })}
                     </div>
-                    <Footer />
-                </div>
-            </div>
-        </>
-    );
-}
-
-function SessionToggle() {
-    const { preferences, updatePreferences } = usePreferences();
-    const updateSessionType = preferenceUpdater("sessionType", updatePreferences);
-    return (
-        <div className="space-y-4">
-            <h2 className="text-xl font-semibold text-white">Session Type</h2>
-            <div className="flex gap-2">
-                {Object.values(SessionType).map((type) => (
-                    <ToggleButton
-                        key={type}
-                        label={type}
-                        isSelected={preferences.sessionType === type}
-                        onClick={() => updateSessionType(type)}
-                    />
-                ))}
-            </div>
-        </div>
-    );
-}
-
-function FolderDetails({ selectedFolder }: { selectedFolder: SelectedFolder | null }) {
-    if (!selectedFolder) {
-        return (
-            <div className="text-gray-400">
-                <p>{`No ${"showDirectoryPicker" in window ? "folder" : "files"} selected`}</p>
-                <p> Click the button, or drag and drop</p>
-            </div>
-        );
-    }
-    return (
-        <div>
-            <p className="text-white font-medium">{selectedFolder.name}</p>
-            <p className="text-white text-sm">
-                {selectedFolder.items} items • {formatFileSize(selectedFolder.totalSize)}
-            </p>
-        </div>
-    );
-}
-
-function SessionTypeCard() {
-    const { preferences } = usePreferences();
-    let cardContent = (
-        <div className="flex flex-col h-full items-center justify-center">
-            <p className="text-white whitespace-pre-line text-center">
-                {sessionTypeToDescription(preferences.sessionType)}
-            </p>
-        </div>
-    );
-    switch (preferences.sessionType) {
-        case SessionType.Fixed:
-            cardContent = <FixedCard />;
-            break;
-        case SessionType.Schedule:
-            cardContent = <ScheduleCard />;
-            break;
-    }
-    return <div className="overflow-y-auto space-y-4 flex flex-col min-h-24">{cardContent}</div>;
-}
-
-function FixedCard() {
-    const { preferences, updatePreferences } = usePreferences();
-    const updateFixedTime = preferenceUpdater("fixedTime", updatePreferences);
-    const updateCustomFixedTime = preferenceUpdater("customFixedTime", updatePreferences);
-    return (
-        <>
-            <h2 className="text-xl font-semibold text-white">Fixed Intervals</h2>
-            <div className="flex flex-wrap gap-2">
-                {Object.values(FixedTime).map((time) => {
-                    if (time === FixedTime.Other) {
-                        return (
-                            <InputButton
-                                key={time}
-                                value={preferences.customFixedTime ?? ""}
-                                onClick={() => updateFixedTime(FixedTime.Other)}
-                                onChange={(value) => {
-                                    updateFixedTime(FixedTime.Other);
-                                    updateCustomFixedTime(typeof value === "number" ? value : null);
-                                }}
-                                placeholder="Custom (s)"
-                                isSelected={preferences.fixedTime === FixedTime.Other}
-                            />
-                        );
-                    }
-                    return (
-                        <ToggleButton
-                            key={time}
-                            label={time}
-                            isSelected={preferences.fixedTime === time}
-                            onClick={() => updateFixedTime(time)}
-                        />
-                    );
-                })}
-            </div>
-        </>
-    );
-}
-
-function ScheduleCard() {
-    const { preferences, updatePreferences } = usePreferences();
-    const updateSchedules = preferenceUpdater("schedules", updatePreferences);
-    const schedules = preferences.schedules;
-    const { selectedSchedule, setSelectedSchedule } = useApp();
-    const [showDetails, setShowDetails] = useState(false);
-    const [isNarrowScreen, setIsNarrowScreen] = useState(window.innerWidth < 768);
-    useEffect(() => {
-        const handleResize = () => setIsNarrowScreen(window.innerWidth < 768);
-        window.addEventListener("resize", handleResize);
-        return () => window.removeEventListener("resize", handleResize);
-    }, []);
-
-    if (isNarrowScreen) {
-        return (
-            <ScheduleCardNarrow
-                schedules={schedules}
-                selectedSchedule={selectedSchedule}
-                setSelectedSchedule={setSelectedSchedule}
-                showDetails={showDetails}
-                setShowDetails={setShowDetails}
-                updateSchedules={updateSchedules}
-            />
-        );
-    }
-    return (
-        <ScheduleCardWide
-            schedules={schedules}
-            selectedSchedule={selectedSchedule}
-            setSelectedSchedule={setSelectedSchedule}
-            updateSchedules={updateSchedules}
-        />
-    );
-}
-interface ScheduleCardNarrowProps {
-    schedules: CustomSchedule[];
-    selectedSchedule: CustomSchedule;
-    setSelectedSchedule: React.Dispatch<React.SetStateAction<CustomSchedule>>;
-    showDetails: boolean;
-    setShowDetails: React.Dispatch<React.SetStateAction<boolean>>;
-    updateSchedules: (value: CustomSchedule[]) => void;
-}
-function ScheduleCardNarrow({
-    schedules,
-    selectedSchedule,
-    setSelectedSchedule,
-    showDetails,
-    setShowDetails,
-    updateSchedules,
-}: ScheduleCardNarrowProps) {
-    return (
-        <div className="w-full">
-            {!showDetails ? (
-                <ScheduleSelector
-                    schedules={schedules}
-                    selectedSchedule={selectedSchedule}
-                    setSelectedSchedule={setSelectedSchedule}
-                    updateSchedules={updateSchedules}
-                    onEdit={() => setShowDetails(true)}
-                    narrowMode={true}
-                />
-            ) : (
-                <ScheduleDetails
-                    key={schedules.indexOf(selectedSchedule)}
-                    schedules={schedules}
-                    selectedSchedule={selectedSchedule}
-                    updateSchedules={updateSchedules}
-                    onSave={() => setShowDetails(false)}
-                />
-            )}
-        </div>
-    );
-}
-interface ScheduleCardWideProps {
-    schedules: CustomSchedule[];
-    selectedSchedule: CustomSchedule;
-    setSelectedSchedule: React.Dispatch<React.SetStateAction<CustomSchedule>>;
-    updateSchedules: (value: CustomSchedule[]) => void;
-}
-function ScheduleCardWide({
-    schedules,
-    selectedSchedule,
-    setSelectedSchedule,
-    updateSchedules,
-}: ScheduleCardWideProps) {
-    return (
-        <div className="w-full grid grid-cols-2 gap-4">
-            <ScheduleSelector
-                schedules={schedules}
-                selectedSchedule={selectedSchedule}
-                setSelectedSchedule={setSelectedSchedule}
-                updateSchedules={updateSchedules}
-            />
-            <ScheduleDetails
-                key={schedules.indexOf(selectedSchedule)}
-                schedules={schedules}
-                selectedSchedule={selectedSchedule}
-                updateSchedules={updateSchedules}
-            />
-        </div>
-    );
-}
-
-interface ScheduleSelectorProps {
-    schedules: CustomSchedule[];
-    selectedSchedule: CustomSchedule;
-    setSelectedSchedule: React.Dispatch<React.SetStateAction<CustomSchedule>>;
-    updateSchedules: (value: CustomSchedule[]) => void;
-    onEdit?: () => void;
-    narrowMode?: boolean;
-}
-function ScheduleSelector({
-    schedules,
-    selectedSchedule,
-    setSelectedSchedule,
-    updateSchedules,
-    onEdit = () => {},
-    narrowMode = false,
-}: ScheduleSelectorProps) {
-    const addNewSchedule = () => {
-        const newSchedule = new CustomSchedule("Custom Schedule " + schedules.length, [new IntervalGroup(30000, 5)]);
-        const updatedSchedules = [...schedules, newSchedule];
-        updateSchedules(updatedSchedules);
-        setSelectedSchedule(newSchedule);
-    };
-    const deleteSchedule = (index: number) => {
-        const scheduleToDelete = schedules[index];
-        const updatedSchedules = schedules.filter((_, i) => i !== index);
-        updateSchedules(updatedSchedules);
-        // if deleted schedule is selected, select the default schedule
-        if (selectedSchedule === scheduleToDelete) {
-            setSelectedSchedule(schedules[0]);
-        }
-    };
-    return (
-        <div
-            className={`space-y-4
-            ${narrowMode ? "" : "pr-4 border-r border-gray-700"}
-        `}
-        >
-            <h2 className="text-xl font-semibold text-white">Scheduled Intervals</h2>
-            <div className="space-y-2">
-                {schedules.map((schedule, index) => (
-                    <ScheduleButton
-                        key={index}
-                        schedule={schedule}
-                        isSelected={selectedSchedule === schedule}
-                        narrowMode={narrowMode}
-                        setter={() => setSelectedSchedule(schedule)}
-                        deleter={() => deleteSchedule(index)}
-                        editer={() => onEdit()}
-                    />
-                ))}
-                <div
-                    className="w-full p-3 text-center border rounded-lg bg-zinc-900
-                    hover:bg-gray-800 border-gray-700 text-white"
-                    onClick={addNewSchedule}
-                >
-                    + Create New Schedule
-                </div>
-            </div>
-        </div>
-    );
-}
-
-interface ScheduleDetailsProps {
-    schedules: CustomSchedule[];
-    selectedSchedule: CustomSchedule;
-    updateSchedules: (value: CustomSchedule[]) => void;
-    onSave?: () => void;
-}
-function ScheduleDetails({ schedules, selectedSchedule, updateSchedules, onSave }: ScheduleDetailsProps) {
-    const [tempSchedule, setTempSchedule] = useState(selectedSchedule);
-    const intervals = tempSchedule.intervals;
-    const { setSelectedSchedule } = useApp();
-
-    const saveNewSchedule = () => {
-        if (!tempSchedule.isValid) {
-            alert("Enter at least one valid interval.");
-            return;
-        }
-        updateSchedules(schedules.map(schedule => schedule === selectedSchedule ? tempSchedule : schedule));
-        setSelectedSchedule(tempSchedule);
-        onSave?.();
-    };
-    return (
-        <div className={`space-y-4`}>
-            <div className="flex justify-center">
-                <input
-                    aria-label="Schedule name"
-                    value={tempSchedule.title}
-                    onChange={(e) => setTempSchedule(new CustomSchedule(e.target.value, intervals))}
-                    disabled={tempSchedule.isDefault}
-                    className="min-w-0 text-xl font-medium text-white bg-transparent border-none outline-none focus:outline-none text-center"
-                />
-            </div>
-            <div className="">
-                {intervals.map((interval, index) => (
-                    <IntervalGroupButton
-                        key={index}
-                        interval={interval}
-                        index={index}
-                        tempSchedule={tempSchedule}
-                        setTempSchedule={setTempSchedule}
-                    />
-                ))}
-                {!tempSchedule.isDefault && (
-                    <NewIntervalButton tempSchedule={tempSchedule} setTempSchedule={setTempSchedule} />
+                </fieldset>
+                {sessionType === SessionType.Fixed && <FixedIntervals invalid={invalidTime} />}
+                {sessionType === SessionType.Relaxed && (
+                    <p className="text-sm text-zinc-300">No timer. Move to the next image whenever you’re ready.</p>
                 )}
-            </div>
-            <div className="text-sm text-white">Total time: {tempSchedule.totalTimeString}</div>
-            {!tempSchedule.isDefault && (
-                <ActionButton
-                    onClick={saveNewSchedule}
-                    label="Save Changes"
-                    colour="bg-green-700"
-                />
-            )}
+                {sessionType === SessionType.Schedule ? (
+                    <ScheduleSettings>{startButton}</ScheduleSettings>
+                ) : (
+                    startButton
+                )}
+            </main>
+            <Footer />
         </div>
+    );
+}
+
+function ImageSelection() {
+    const { selectedFolder, handleFolderSelect, handleFileSelect, clearSelection, selectionProgress, selectionError } =
+        useApp();
+    const canPickFolder = typeof window.showDirectoryPicker === "function";
+    return (
+        <section
+            aria-label="Reference images"
+            className="rounded-2xl border border-dashed border-zinc-600 bg-white/3 p-4 text-center sm:p-5"
+        >
+            <div className="flex justify-center gap-2 sm:gap-3">
+                {canPickFolder && (
+                    <button className={selectedFolder ? "picker" : "picker primary"} onClick={handleFolderSelect}>
+                        <FolderOpenIcon className="size-5" /> Select Folder
+                    </button>
+                )}
+                <button
+                    className={selectedFolder || canPickFolder ? "picker" : "picker primary"}
+                    onClick={handleFileSelect}
+                >
+                    <PhotoIcon className="size-5" /> Select Files
+                </button>
+            </div>
+            <div role="status" className="mt-3 text-sm text-zinc-300">
+                {selectionProgress ||
+                    (selectedFolder ? (
+                        <div className="flex items-center justify-center gap-2">
+                            {selectedFolder.dirHandle && (
+                                <span className="truncate font-medium text-white" title={selectedFolder.name}>
+                                    {selectedFolder.name}
+                                </span>
+                            )}
+                            <span className="shrink-0">
+                                {selectedFolder.items} {selectedFolder.items === 1 ? "image" : "images"} ·{" "}
+                                {formatFileSize(selectedFolder.totalSize)}
+                            </span>
+                            <button
+                                className="icon-button -my-2"
+                                aria-label="Clear selection"
+                                title={
+                                    selectedFolder.dirHandle
+                                        ? "Clear selection and forget this folder"
+                                        : "Clear selection"
+                                }
+                                onClick={clearSelection}
+                            >
+                                <XMarkIcon className="size-5" />
+                            </button>
+                        </div>
+                    ) : (
+                        <p>Or drag and drop images here</p>
+                    ))}
+            </div>
+            {selectionError && (
+                <p role="alert" className="mt-2 text-sm text-amber-200">
+                    {selectionError}
+                </p>
+            )}
+        </section>
+    );
+}
+
+function FixedIntervals({ invalid }: { invalid: boolean }) {
+    const { preferences, updatePreferences } = usePreferences();
+    const custom = preferences.fixedTime === FixedTime.Other;
+    return (
+        <fieldset>
+            <legend className="mb-2.5 font-semibold">Time per image</legend>
+            <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-8 sm:gap-2">
+                {Object.values(FixedTime)
+                    .filter((time) => time !== FixedTime.Other)
+                    .map((time) => (
+                        <button
+                            className="choice tile text-sm tabular-nums sm:text-base"
+                            key={time}
+                            aria-pressed={preferences.fixedTime === time}
+                            onClick={() => updatePreferences({ fixedTime: time })}
+                        >
+                            {time}
+                        </button>
+                    ))}
+                <div className="relative col-span-full sm:col-span-2">
+                    <input
+                        className="choice w-full px-5 text-center tabular-nums placeholder:text-zinc-300"
+                        type="text"
+                        inputMode="numeric"
+                        pattern="\d*"
+                        aria-label="Custom interval in seconds"
+                        aria-invalid={invalid}
+                        aria-describedby={invalid ? "time-error" : undefined}
+                        data-selected={custom}
+                        value={preferences.customFixedTime ?? ""}
+                        placeholder="Custom (s)"
+                        onClick={() => updatePreferences({ fixedTime: FixedTime.Other })}
+                        onChange={(event) => {
+                            const value = event.target.value;
+                            if (/^\d*$/.test(value) && Number.isSafeInteger(Number(value) * 1000)) {
+                                updatePreferences({
+                                    fixedTime: FixedTime.Other,
+                                    customFixedTime: value ? Number(value) : null,
+                                });
+                            }
+                        }}
+                    />
+                    {preferences.customFixedTime !== null && (
+                        <span
+                            aria-hidden="true"
+                            className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-sm text-zinc-300"
+                        >
+                            s
+                        </span>
+                    )}
+                </div>
+            </div>
+            {invalid && (
+                <p role="alert" id="time-error" className="mt-2 text-sm text-amber-200">
+                    Enter a positive whole number of seconds.
+                </p>
+            )}
+        </fieldset>
     );
 }
 
 function Footer() {
-    const version = import.meta.env.VITE_GIT_SHA || "X";
     return (
-        <div className="flex flex-wrap gap-3 justify-center sm:justify-between text-sm text-white items-center text-center">
-            <div>
-                Contact:{" "}
-                <a href="mailto:oliver.tj@oliver.tj" className="hover:underline">
-                    oliver.tj@oliver.tj
-                </a>
-            </div>
-            <div>
-                <a href="https://ko-fi.com/O4O61AQHEB" target="_blank" rel="noopener noreferrer">
-                    <img 
-                        src="/images/support_me_on_kofi_dark.webp"
-                        alt="Support me on Ko-fi" 
-                        width="178"
-                        height="36"
-                        loading="lazy"
-                        className="h-9 w-auto"
-                    />
-                </a>
-            </div>
-            <div>Version {version}</div>
-        </div>
+        <footer className="mt-auto flex flex-wrap items-center justify-center gap-x-4 gap-y-2 pt-10 text-xs text-zinc-400 sm:justify-between">
+            <a href="mailto:oliver.tj@oliver.tj" className="hover:text-white hover:underline">
+                oliver.tj@oliver.tj
+            </a>
+            <a
+                href="https://ko-fi.com/O4O61AQHEB"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="order-last sm:order-none"
+            >
+                <img
+                    src="/images/support_me_on_kofi_dark.webp"
+                    alt="Support me on Ko-fi"
+                    width="178"
+                    height="36"
+                    className="h-8 w-auto"
+                />
+            </a>
+            <span>Version {import.meta.env.VITE_GIT_SHA}</span>
+        </footer>
     );
 }

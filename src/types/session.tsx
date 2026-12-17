@@ -1,4 +1,9 @@
-import { formatDuration, intervalToDuration } from "date-fns";
+function durationLabel(ms: number): string {
+    const hours = Math.floor(ms / 3600000);
+    const minutes = Math.floor(ms / 60000) % 60;
+    const seconds = (ms % 60000) / 1000;
+    return [hours && `${hours}h`, minutes && `${minutes}m`, seconds && `${seconds}s`].filter(Boolean).join(" ") || "0s";
+}
 
 export enum SessionType {
     Fixed = "Fixed",
@@ -31,9 +36,7 @@ export class IntervalGroup {
     }
 
     timeString(): string {
-        const minutes = Math.floor(this.interval / 1000 / 60);
-        const seconds = (this.interval / 1000) % 60;
-        return `${minutes ? `${minutes}m` : ""} ${seconds ? `${seconds}s` : ""}`;
+        return durationLabel(this.interval);
     }
 }
 
@@ -74,12 +77,7 @@ export class CustomSchedule {
     }
 
     get totalTimeString(): string {
-        if (this.totalTime === 0) {
-            return "0 minutes";
-        }
-        const duration = intervalToDuration({ start: 0, end: this.totalTime });
-        const timeString = formatDuration(duration, { delimiter: ", " });
-        return timeString;
+        return durationLabel(this.totalTime);
     }
 
     // Look up a slide without allocating an array proportional to user-entered counts.

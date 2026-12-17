@@ -36,15 +36,16 @@ export async function getDatabase(): Promise<IDBDatabase> {
     });
 }
 
-export async function saveLastFolder(dirHandle: FileSystemDirectoryHandle): Promise<void> {
-    // Store the folder handle in IndexedDB
+export async function saveLastFolder(dirHandle: FileSystemDirectoryHandle | null): Promise<void> {
     const db = await getDatabase();
     try {
         await new Promise<void>((resolve, reject) => {
             const transaction = db.transaction(STORE_NAME, "readwrite");
             transaction.oncomplete = () => resolve();
             transaction.onabort = () => reject(transaction.error);
-            transaction.objectStore(STORE_NAME).put(dirHandle, "lastFolder");
+            const store = transaction.objectStore(STORE_NAME);
+            if (dirHandle) store.put(dirHandle, "lastFolder");
+            else store.delete("lastFolder");
         });
     } finally {
         db.close();

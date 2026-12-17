@@ -11,6 +11,9 @@ interface AppContextType {
     setSelectedSchedule: React.Dispatch<React.SetStateAction<CustomSchedule>>;
     handleFolderSelect: () => Promise<void>;
     handleFileSelect: () => void;
+    clearSelection: () => Promise<void>;
+    selectionProgress: string;
+    selectionError: string;
     deleteFile: (index: number) => Promise<boolean>;
     isDragging: boolean;
 }

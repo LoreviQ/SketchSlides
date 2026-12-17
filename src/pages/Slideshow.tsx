@@ -1,9 +1,4 @@
-// React imports
-import { useEffect, useRef } from "react";
-import { enableAlerts } from "../utils/alerts";
-import { fixedTimeToMS } from "../utils/session";
-
-// External imports
+import { useEffect, useRef, useState } from "react";
 import {
     XMarkIcon,
     ChevronLeftIcon,
@@ -18,36 +13,34 @@ import {
     ClockIcon,
     ArrowsPointingInIcon,
     ArrowsPointingOutIcon,
+    SwatchIcon,
 } from "@heroicons/react/24/outline";
-import { BoltIcon } from "@heroicons/react/24/solid";
-
-// My Types
-import type { SelectedFolder } from "../types/preferences";
-import { SessionType } from "../types/session";
-// My Components
+import { GridIcon } from "../assets/icons";
 import { SlideshowButton } from "../components/buttons";
 import { ImageGrid, SlideTimer } from "../components/slideshow";
-// My Hooks
+import { useApp } from "../contexts/AppContext";
+import { usePreferences } from "../contexts/PreferencesContext";
 import { useToggle } from "../hooks/misc";
 import { useImageManagement } from "../hooks/image";
 import { useKeyboardControls } from "../hooks/keyboard";
 import { useWindowResize } from "../hooks/windowSize";
-// My Assets
-import { GridIcon } from "../assets/icons";
-// My Contexts
-import { usePreferences, preferenceUpdater } from "../contexts/PreferencesContext";
-import { useApp } from "../contexts/AppContext";
+import { SessionType } from "../types/session";
+import { enableAlerts } from "../utils/alerts";
+import { formatFileSize } from "../utils/formatters";
+import { fixedTimeToMS } from "../utils/session";
 
 export default function Slideshow() {
     const { preferences } = usePreferences();
     const { selectedFolder, setRunApp, selectedSchedule } = useApp();
-    const [showOverlay, toggleShowOverlay] = useToggle(false);
-    const [isPaused, togglePause] = useToggle(false);
-    const { currentFile, orderIndex, intervalIndex, isDeleting, next, prev, deleteCurrentImage, showImageInfo } =
-        useImageManagement();
-    const duration = preferences.sessionType === SessionType.Schedule
-        ? selectedSchedule.intervalAt(intervalIndex)
-        : fixedTimeToMS(preferences.fixedTime, preferences.customFixedTime);
+    const [showOverlay, toggleShowOverlay] = useToggle();
+    const [isPaused, togglePause] = useToggle();
+    const { currentFile, orderIndex, intervalIndex, isDeleting, next, prev, deleteCurrentImage } = useImageManagement();
+    const timed = preferences.sessionType !== SessionType.Relaxed;
+    const duration =
+        preferences.sessionType === SessionType.Schedule
+            ? selectedSchedule.intervalAt(intervalIndex)
+            : fixedTimeToMS(preferences.fixedTime, preferences.customFixedTime);
+    const [imageRatio, setImageRatio] = useState<number>();
     const imageRef = useRef<HTMLImageElement>(null);
     useEffect(() => {
         const image = imageRef.current;
@@ -57,30 +50,57 @@ export default function Slideshow() {
         return () => URL.revokeObjectURL(url);
     }, [currentFile]);
 
+    function showInfo() {
+        const image = imageRef.current;
+        const info = [
+            currentFile.webkitRelativePath || currentFile.name,
+            `${currentFile.type} · ${formatFileSize(currentFile.size)}`,
+            `Last modified: ${new Date(currentFile.lastModified).toLocaleString()}`,
+        ];
+        if (image?.naturalHeight) {
+            info.push(`${image.naturalWidth} × ${image.naturalHeight} pixels`);
+            info.push(`Aspect ratio: ${(image.naturalWidth / image.naturalHeight).toFixed(2)}`);
+        }
+        alert(info.join("\n"));
+    }
+
+    function exit() {
+        if (!isDeleting) setRunApp(false);
+    }
+
     useKeyboardControls({
         onNext: next,
         onPrev: prev,
-        onPause: togglePause,
-        onExit: () => { if (!isDeleting) setRunApp(false); },
+        onPause: timed ? togglePause : undefined,
+        onExit: exit,
+        onControls: toggleShowOverlay,
     });
 
-    // Custom hook for enabling window resizing
-    const isStandalone =
-        window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+    const isStandalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
     useWindowResize({ enabled: preferences.resizeWindow, isStandalone, imageRef, file: currentFile });
 
     return (
-        <div onClick={toggleShowOverlay} className="flex justify-center items-center h-screen overflow-hidden relative">
-            <img
-                ref={imageRef}
-                alt="Slideshow image"
-                draggable={false}
-                className={`w-full h-full object-contain ${preferences.flip ? "scale-x-[-1]" : ""} ${
-                    preferences.greyscale ? "grayscale" : ""
-                }`}
-            />
-            {preferences.grid && <ImageGrid />}
-            {preferences.sessionType !== SessionType.Relaxed && duration !== undefined && (
+        <main className="relative h-dvh overflow-hidden">
+            <h1 className="sr-only">SketchSlides slideshow</h1>
+            <button
+                className="block size-full focus-visible:-outline-offset-4"
+                aria-label={showOverlay ? "Hide controls" : "Show controls"}
+                aria-expanded={showOverlay}
+                onClick={toggleShowOverlay}
+            >
+                <img
+                    ref={imageRef}
+                    alt="Slideshow image"
+                    onLoad={({ currentTarget }) =>
+                        setImageRatio(currentTarget.naturalWidth / currentTarget.naturalHeight)
+                    }
+                    onError={() => setImageRatio(undefined)}
+                    draggable={false}
+                    className={`size-full object-contain ${preferences.flip ? "-scale-x-100" : ""} ${preferences.greyscale ? "grayscale" : ""}`}
+                />
+            </button>
+            {preferences.grid && imageRatio && <ImageGrid ratio={imageRatio} />}
+            {timed && duration !== undefined && (
                 <SlideTimer
                     key={`${orderIndex}:${currentFile.name}`}
                     duration={duration}
@@ -90,119 +110,123 @@ export default function Slideshow() {
                     onComplete={next}
                 />
             )}
-            {showOverlay && (
-                <ButtonOverlay
-                    selectedFolder={selectedFolder}
-                    pause={isPaused}
-                    togglePause={togglePause}
-                    onExit={() => { if (!isDeleting) setRunApp(false); }}
-                    next={next}
-                    prev={prev}
-                    deleteCurrentImage={deleteCurrentImage}
-                    showImageInfo={showImageInfo}
-                />
+            {isPaused && (
+                <div
+                    role="status"
+                    className="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 flex items-center gap-1.5 rounded-full bg-zinc-950/80 px-3 py-1.5 text-sm"
+                >
+                    <PauseIcon className="size-4" /> Paused
+                </div>
             )}
-        </div>
+            {showOverlay && (
+                <>
+                    <div
+                        role="group"
+                        aria-label="Image actions"
+                        className="absolute top-3 left-3 flex rounded-full bg-zinc-950/85"
+                    >
+                        <SlideshowButton label="Image information" Icon={InformationCircleIcon} onClick={showInfo} />
+                        {selectedFolder?.dirHandle && (
+                            <SlideshowButton
+                                label="Delete image"
+                                Icon={TrashIcon}
+                                onClick={deleteCurrentImage}
+                                disabled={isDeleting}
+                            />
+                        )}
+                    </div>
+                    <div className="absolute top-3 right-3 rounded-full bg-zinc-950/85">
+                        <SlideshowButton label="Exit slideshow" Icon={XMarkIcon} onClick={exit} disabled={isDeleting} />
+                    </div>
+                    <div className="pointer-events-none absolute inset-x-0 bottom-0 flex max-h-full flex-col items-center gap-4 p-3 pb-6">
+                        <div role="group" aria-label="Playback" className="pointer-events-auto flex gap-4">
+                            <SlideshowButton
+                                label="Previous image"
+                                Icon={ChevronLeftIcon}
+                                onClick={prev}
+                                disabled={orderIndex === 0 || isDeleting}
+                                large
+                            />
+                            {timed && (
+                                <SlideshowButton
+                                    label={isPaused ? "Resume" : "Pause"}
+                                    Icon={isPaused ? PlayIcon : PauseIcon}
+                                    onClick={togglePause}
+                                    large
+                                />
+                            )}
+                            <SlideshowButton
+                                label="Next image"
+                                Icon={ChevronRightIcon}
+                                onClick={next}
+                                disabled={isDeleting}
+                                large
+                            />
+                        </div>
+                        <div
+                            role="group"
+                            aria-label="Slideshow tools"
+                            className="pointer-events-auto flex flex-wrap justify-center gap-1 overflow-y-auto rounded-3xl bg-zinc-950/85 p-1.5"
+                        >
+                            <DisplayTools timed={timed} isStandalone={isStandalone} />
+                        </div>
+                    </div>
+                </>
+            )}
+        </main>
     );
 }
 
-interface ButtonOverlayProps {
-    selectedFolder: SelectedFolder | null;
-    pause: boolean;
-    togglePause: () => void;
-    onExit: () => void;
-    next: () => void;
-    prev: () => void;
-    deleteCurrentImage: () => Promise<void>;
-    showImageInfo: () => string;
-}
-function ButtonOverlay({
-    selectedFolder,
-    pause,
-    togglePause,
-    onExit,
-    next,
-    prev,
-    deleteCurrentImage,
-    showImageInfo,
-}: ButtonOverlayProps) {
+function DisplayTools({ timed, isStandalone }: { timed: boolean; isStandalone: boolean }) {
     const { preferences, updatePreferences } = usePreferences();
-    const updateMute = preferenceUpdater("mute", updatePreferences);
-    const updateGrid = preferenceUpdater("grid", updatePreferences);
-    const updateFlip = preferenceUpdater("flip", updatePreferences);
-    const updateGreyscale = preferenceUpdater("greyscale", updatePreferences);
-    const updateTimer = preferenceUpdater("timer", updatePreferences);
-    const updateResizeWindow = preferenceUpdater("resizeWindow", updatePreferences);
-    const isStandalone =
-        window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
-    const hasDirectoryAccess = "showDirectoryPicker" in window && selectedFolder?.dirHandle;
-
-    // Alerts the user with information about the current image
-    const handleShowInfo = () => {
-        const info = showImageInfo();
-        const img = document.querySelector("img");
-        const additionalInfo = img
-            ? `
-    
-Image Properties:
-    - Dimensions: ${img.naturalWidth} x ${img.naturalHeight} pixels
-    - Aspect Ratio: ${(img.width / img.height).toFixed(2)}`
-            : "";
-
-        alert(info + additionalInfo);
-    };
+    const { grid, flip, greyscale, resizeWindow, mute, timer } = preferences;
 
     return (
-        <div className="absolute top-0 left-0 w-full h-full bg-transparent flex justify-center items-center">
-            <div className="flex flex-col-reverse w-full h-full p-4">
-                <div className="flex justify-center space-x-4 pt-12 pb-2">
-                    <div className="bg-black/50 rounded-3xl flex flex-wrap justify-center gap-2 p-2">
-                        <SlideshowButton label="Exit slideshow" Icon={XMarkIcon} onClick={onExit} />
-                        <SlideshowButton label="Image information" Icon={InformationCircleIcon} onClick={handleShowInfo} />
-                        {/* Delete functionality is only supported via the showDirectoryPicker API */}
-                        {hasDirectoryAccess && (
-                            <SlideshowButton label="Delete image" Icon={TrashIcon} onClick={deleteCurrentImage} />
-                        )}
-                        {preferences.sessionType != SessionType.Relaxed && (
-                            <SlideshowButton
-                                label={preferences.mute ? "Unmute" : "Mute"}
-                                Icon={preferences.mute ? SpeakerXMarkIcon : SpeakerWaveIcon}
-                                onClick={() => {
-                                    if (preferences.mute) enableAlerts();
-                                    updateMute(!preferences.mute);
-                                }}
-                            />
-                        )}
-                        {/* Resize functionality is only supported in standalone mode */}
-                        {isStandalone && (
-                            <SlideshowButton
-                                label="Toggle window resizing"
-                                Icon={preferences.resizeWindow ? ArrowsPointingOutIcon : ArrowsPointingInIcon}
-                                onClick={() => updateResizeWindow(!preferences.resizeWindow)}
-                            />
-                        )}
-                        <SlideshowButton label="Toggle grid" Icon={GridIcon} onClick={() => updateGrid(!preferences.grid)} />
-                        <SlideshowButton label="Flip image" Icon={ArrowsRightLeftIcon} onClick={() => updateFlip(!preferences.flip)} />
-                        <SlideshowButton label="Toggle greyscale" Icon={BoltIcon} onClick={() => updateGreyscale(!preferences.greyscale)} />
-                        {preferences.sessionType != SessionType.Relaxed && (
-                            <SlideshowButton label="Toggle timer" Icon={ClockIcon} onClick={() => updateTimer(!preferences.timer)} />
-                        )}
-                    </div>
-                </div>
-                <div className="flex justify-center space-x-4">
-                    <SlideshowButton label="Previous image" Icon={ChevronLeftIcon} onClick={prev} size={"xl"} showBg={true} />
-                    {preferences.sessionType != SessionType.Relaxed && (
-                        <SlideshowButton
-                            label={pause ? "Resume" : "Pause"}
-                            Icon={pause ? PlayIcon : PauseIcon}
-                            onClick={togglePause}
-                            size={"xl"}
-                            showBg={true}
-                        />
-                    )}
-                    <SlideshowButton label="Next image" Icon={ChevronRightIcon} onClick={next} size={"xl"} showBg={true} />
-                </div>
-            </div>
-        </div>
+        <>
+            {timed && (
+                <SlideshowButton
+                    label={mute ? "Unmute" : "Mute"}
+                    Icon={mute ? SpeakerXMarkIcon : SpeakerWaveIcon}
+                    onClick={() => {
+                        if (mute) enableAlerts();
+                        updatePreferences({ mute: !mute });
+                    }}
+                />
+            )}
+            {isStandalone && (
+                <SlideshowButton
+                    label="Toggle window resizing"
+                    Icon={resizeWindow ? ArrowsPointingOutIcon : ArrowsPointingInIcon}
+                    pressed={resizeWindow}
+                    onClick={() => updatePreferences({ resizeWindow: !resizeWindow })}
+                />
+            )}
+            <SlideshowButton
+                label="Toggle grid"
+                Icon={GridIcon}
+                pressed={grid}
+                onClick={() => updatePreferences({ grid: !grid })}
+            />
+            <SlideshowButton
+                label="Flip image"
+                Icon={ArrowsRightLeftIcon}
+                pressed={flip}
+                onClick={() => updatePreferences({ flip: !flip })}
+            />
+            <SlideshowButton
+                label="Toggle greyscale"
+                Icon={SwatchIcon}
+                pressed={greyscale}
+                onClick={() => updatePreferences({ greyscale: !greyscale })}
+            />
+            {timed && (
+                <SlideshowButton
+                    label="Toggle timer"
+                    Icon={ClockIcon}
+                    pressed={timer}
+                    onClick={() => updatePreferences({ timer: !timer })}
+                />
+            )}
+        </>
     );
 }

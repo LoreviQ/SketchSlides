@@ -1,27 +1,36 @@
 import { useEffect } from "react";
 
 interface KeyboardControls {
-    onNext?: () => void;
-    onPrev?: () => void;
+    onNext: () => void;
+    onPrev: () => void;
     onPause?: () => void;
-    onExit?: () => void;
+    onExit: () => void;
+    onControls: () => void;
 }
-export const useKeyboardControls = (controls: KeyboardControls) => {
+
+export function useKeyboardControls(controls: KeyboardControls) {
     useEffect(() => {
         const handleKeyPress = (event: KeyboardEvent) => {
+            if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
             switch (event.key) {
                 case "ArrowRight":
-                    controls.onNext?.();
+                    controls.onNext();
                     break;
                 case "ArrowLeft":
-                    controls.onPrev?.();
+                    controls.onPrev();
                     break;
                 case " ":
+                    // Keep native activation for keyboard users tabbing through the toolbar.
+                    if (event.target instanceof HTMLButtonElement && !event.target.hasAttribute("aria-expanded"))
+                        return;
                     event.preventDefault();
-                    controls.onPause?.();
+                    if (!event.repeat) controls.onPause?.();
+                    break;
+                case "Enter":
+                    if (event.target === document.body && !event.repeat) controls.onControls();
                     break;
                 case "Escape":
-                    controls.onExit?.();
+                    controls.onExit();
                     break;
             }
         };
@@ -29,4 +38,4 @@ export const useKeyboardControls = (controls: KeyboardControls) => {
         window.addEventListener("keydown", handleKeyPress);
         return () => window.removeEventListener("keydown", handleKeyPress);
     }, [controls]);
-};
+}

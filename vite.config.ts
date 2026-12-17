@@ -27,6 +27,8 @@ export default defineConfig({
                 skipWaiting: true,
                 clientsClaim: true,
                 globPatterns: ["**/*.{js,css,html,png,svg,webp,woff2}"],
+                // The slide viewer uses the WebP logo. Screenshots are only used by the install prompt.
+                globIgnores: ["icons/sketchslides.png", "screenshots/**"],
                 navigateFallbackAllowlist: [/^\/(?:index\.html)?(?:\?.*)?$/],
             },
             manifest: {
