@@ -122,11 +122,6 @@ In Coolify, deploy the root Dockerfile from `main` to internal port 8080 behind 
 
 Contributions are welcome! Please feel free to submit a Pull Request.
 
-## Support
-
-If you find this tool useful, you can support the development via:
-- [Ko-fi](https://ko-fi.com/loreviq)
-
 ## Contact
 
 For questions or suggestions, contact: oliver.tj@oliver.tj

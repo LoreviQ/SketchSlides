@@ -119,12 +119,37 @@ export default function Slideshow() {
                 </div>
             )}
             {showOverlay && (
-                <>
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 flex max-h-full flex-col items-center gap-4 p-3 pb-6">
+                    <div role="group" aria-label="Playback" className="pointer-events-auto flex gap-4">
+                        <SlideshowButton
+                            label="Previous image"
+                            Icon={ChevronLeftIcon}
+                            onClick={prev}
+                            disabled={orderIndex === 0 || isDeleting}
+                            large
+                        />
+                        {timed && (
+                            <SlideshowButton
+                                label={isPaused ? "Resume" : "Pause"}
+                                Icon={isPaused ? PlayIcon : PauseIcon}
+                                onClick={togglePause}
+                                large
+                            />
+                        )}
+                        <SlideshowButton
+                            label="Next image"
+                            Icon={ChevronRightIcon}
+                            onClick={next}
+                            disabled={isDeleting}
+                            large
+                        />
+                    </div>
                     <div
                         role="group"
-                        aria-label="Image actions"
-                        className="absolute top-3 left-3 flex rounded-full bg-zinc-950/85"
+                        aria-label="Slideshow tools"
+                        className="pointer-events-auto flex max-w-full overflow-x-auto rounded-3xl bg-zinc-950/85 p-1 sm:gap-1 sm:p-1.5"
                     >
+                        <SlideshowButton label="Exit slideshow" Icon={XMarkIcon} onClick={exit} disabled={isDeleting} />
                         <SlideshowButton label="Image information" Icon={InformationCircleIcon} onClick={showInfo} />
                         {selectedFolder?.dirHandle && (
                             <SlideshowButton
@@ -134,44 +159,9 @@ export default function Slideshow() {
                                 disabled={isDeleting}
                             />
                         )}
+                        <DisplayTools timed={timed} isStandalone={isStandalone} />
                     </div>
-                    <div className="absolute top-3 right-3 rounded-full bg-zinc-950/85">
-                        <SlideshowButton label="Exit slideshow" Icon={XMarkIcon} onClick={exit} disabled={isDeleting} />
-                    </div>
-                    <div className="pointer-events-none absolute inset-x-0 bottom-0 flex max-h-full flex-col items-center gap-4 p-3 pb-6">
-                        <div role="group" aria-label="Playback" className="pointer-events-auto flex gap-4">
-                            <SlideshowButton
-                                label="Previous image"
-                                Icon={ChevronLeftIcon}
-                                onClick={prev}
-                                disabled={orderIndex === 0 || isDeleting}
-                                large
-                            />
-                            {timed && (
-                                <SlideshowButton
-                                    label={isPaused ? "Resume" : "Pause"}
-                                    Icon={isPaused ? PlayIcon : PauseIcon}
-                                    onClick={togglePause}
-                                    large
-                                />
-                            )}
-                            <SlideshowButton
-                                label="Next image"
-                                Icon={ChevronRightIcon}
-                                onClick={next}
-                                disabled={isDeleting}
-                                large
-                            />
-                        </div>
-                        <div
-                            role="group"
-                            aria-label="Slideshow tools"
-                            className="pointer-events-auto flex flex-wrap justify-center gap-1 overflow-y-auto rounded-3xl bg-zinc-950/85 p-1.5"
-                        >
-                            <DisplayTools timed={timed} isStandalone={isStandalone} />
-                        </div>
-                    </div>
-                </>
+                </div>
             )}
         </main>
     );

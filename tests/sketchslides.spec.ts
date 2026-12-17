@@ -173,6 +173,11 @@ test("relaxed sessions work without folder support or timer controls", async ({ 
     await expect(page.getByRole("button", { name: "Select Folder" })).toHaveCount(0);
     await dropFiles(page);
     await page.getByRole("button", { name: "Relaxed" }).click();
+    const description = page.getByText("Relaxed mode has no timer.");
+    await expect(description).toHaveJSProperty(
+        "innerText", "Relaxed mode has no timer.\nYou decide when to advance to the next image."
+    );
+    await expect(description).toHaveCSS("text-align", "center");
     await page.getByRole("button", { name: "Start" }).click();
     await page.keyboard.press("Enter");
     await expect(page.getByLabel("Next image")).toBeVisible();
@@ -181,6 +186,8 @@ test("relaxed sessions work without folder support or timer controls", async ({ 
     await expect(page.getByLabel("Delete image")).toHaveCount(0);
     await page.keyboard.press("ArrowRight");
     await expect(page.getByLabel("Previous image")).toBeEnabled();
+    await page.getByRole("group", { name: "Slideshow tools" }).getByLabel("Exit slideshow").click();
+    await expect(description).toBeVisible();
 });
 
 test("clearing a remembered folder leaves its images in place", async ({ page }) => {
@@ -251,7 +258,14 @@ test("keyboard controls expose toggle states and the grid fits the image after r
     await page.keyboard.press("Space");
     await expect(page.getByRole("status")).toHaveText("Paused");
     await page.keyboard.press("Enter");
-    const toggle = page.getByRole("button", { name: "Toggle grid" });
+    const tools = page.getByRole("group", { name: "Slideshow tools" });
+    const toggle = tools.getByRole("button", { name: "Toggle grid" });
+    await expect(tools.getByLabel("Exit slideshow")).toBeVisible();
+    await expect(tools.getByLabel("Image information")).toBeVisible();
+    expect(await tools.evaluate(bar => {
+        const rows = new Set(Array.from(bar.querySelectorAll("button"), button => button.offsetTop));
+        return bar.scrollWidth <= bar.clientWidth && rows.size === 1;
+    })).toBe(true);
     await expect(toggle).toHaveAttribute("aria-pressed", "false");
     await toggle.press("Space");
     await expect(toggle).toHaveAttribute("aria-pressed", "true");
@@ -263,7 +277,7 @@ test("keyboard controls expose toggle states and the grid fits the image after r
     await page.setViewportSize({ width: 740, height: 360 });
     await expect.poll(() => grid.boundingBox()).toEqual({ x: 50, y: 0, width: 640, height: 360 });
     const info = page.waitForEvent("dialog");
-    const click = page.getByLabel("Image information").click();
+    const click = tools.getByLabel("Image information").click();
     const dialog = await info;
     const message = dialog.message();
     await dialog.dismiss();

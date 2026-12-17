@@ -94,7 +94,11 @@ export default function Settings() {
                 </fieldset>
                 {sessionType === SessionType.Fixed && <FixedIntervals invalid={invalidTime} />}
                 {sessionType === SessionType.Relaxed && (
-                    <p className="text-sm text-zinc-300">No timer. Move to the next image whenever you’re ready.</p>
+                    <p className="min-h-24 text-center text-white">
+                        Relaxed mode has no timer.
+                        <br />
+                        You decide when to advance to the next image.
+                    </p>
                 )}
                 {sessionType === SessionType.Schedule ? (
                     <ScheduleSettings>{startButton}</ScheduleSettings>
@@ -234,20 +238,6 @@ function Footer() {
         <footer className="mt-auto flex flex-wrap items-center justify-center gap-x-4 gap-y-2 pt-10 text-xs text-zinc-400 sm:justify-between">
             <a href="mailto:oliver.tj@oliver.tj" className="hover:text-white hover:underline">
                 oliver.tj@oliver.tj
-            </a>
-            <a
-                href="https://ko-fi.com/O4O61AQHEB"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="order-last sm:order-none"
-            >
-                <img
-                    src="/images/support_me_on_kofi_dark.webp"
-                    alt="Support me on Ko-fi"
-                    width="178"
-                    height="36"
-                    className="h-8 w-auto"
-                />
             </a>
             <span>Version {import.meta.env.VITE_GIT_SHA}</span>
         </footer>

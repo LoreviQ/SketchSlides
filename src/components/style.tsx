@@ -1,14 +1,14 @@
 export function Hero() {
     return (
-        <header className="relative grid my-2 h-32 place-items-center sm:h-44">
+        <header className="relative my-4 grid aspect-[3/1] min-h-32 max-h-52 place-items-center overflow-hidden sm:-mx-2 sm:mt-6">
             <img
                 src="/icons/sketchslides.webp"
                 alt="SketchSlides Logo"
                 width="1024"
                 height="1024"
-                className="brand-art absolute inset-0 h-full w-full object-cover object-[center_12%] opacity-40"
+                className="brand-art absolute inset-0 h-full w-full object-cover object-top opacity-50"
             />
-            <h1 className="relative pt-6 font-kalam text-[clamp(2.5rem,13vw,3.5rem)] font-bold sm:text-7xl">
+            <h1 className="relative pt-12 font-kalam text-[clamp(2.5rem,13vw,3.5rem)] font-bold sm:text-7xl">
                 SketchSlides
             </h1>
         </header>

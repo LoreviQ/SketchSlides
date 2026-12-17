@@ -46,7 +46,8 @@
 
 @layer components {
   .brand-art {
-    mask-image: radial-gradient(ellipse 52% 50%, black 30%, transparent 100%);
+    mask-image: linear-gradient(transparent, black 50%), linear-gradient(to right, transparent, black, transparent);
+    mask-composite: intersect;
   }
 
   .primary, .picker, .choice, .icon-button {
