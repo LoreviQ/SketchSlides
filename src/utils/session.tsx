@@ -1,7 +1,6 @@
-import { usePreferences } from "../contexts/PreferencesContext";
 import { FixedTime, SessionType } from "../types/session";
 
-export function fixedTimeToMS(fixedTime: FixedTime): number {
+export function fixedTimeToMS(fixedTime: FixedTime, customSeconds: number | null): number {
     switch (fixedTime) {
         case FixedTime.ThirtySeconds:
             return 30000;
@@ -16,12 +15,7 @@ export function fixedTimeToMS(fixedTime: FixedTime): number {
         case FixedTime.TenMinutes:
             return 600000;
         case FixedTime.Other:
-            const { preferences } = usePreferences();
-            const seconds = preferences.customFixedTime;
-            if (seconds === null) {
-                return 30000;
-            }
-            return seconds * 1000;
+            return (customSeconds ?? 30) * 1000;
     }
 }
 

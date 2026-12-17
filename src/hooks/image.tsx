@@ -1,123 +1,70 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState } from "react";
+import { useApp } from "../contexts/AppContext";
+import { usePreferences } from "../contexts/PreferencesContext";
 import { SessionType } from "../types/session";
 
-interface ImageManagementConfig {
-    imageFiles: File[];
-    sessionType: SessionType;
-    sessionIntervals?: number[];
-    currentIntervalIndex?: number;
-    setCurrentIntervalIndex?: React.Dispatch<React.SetStateAction<number>>;
-    exit: () => void;
-    deleteFile: (index: number) => Promise<boolean>;
-}
-interface ImageManagementReturn {
-    currentImageUrl: string;
-    next: () => void;
-    prev: () => void;
-    deleteCurrentImage: () => Promise<boolean>;
-    showImageInfo: () => string;
-}
-export const useImageManagement = ({
-    imageFiles,
-    sessionType,
-    sessionIntervals = [],
-    currentIntervalIndex = 0,
-    setCurrentIntervalIndex,
-    exit,
-    deleteFile,
-}: ImageManagementConfig): ImageManagementReturn => {
+export function useImageManagement() {
+    const { imageFiles, deleteFile, setRunApp, selectedSchedule } = useApp();
+    const { preferences } = usePreferences();
+    const scheduled = preferences.sessionType === SessionType.Schedule;
     const [imageOrder, setImageOrder] = useState(() => generateRandomOrder(imageFiles.length));
     const [orderIndex, setOrderIndex] = useState(0);
-    const [currentImageUrl, setCurrentImageUrl] = useState<string>(() =>
-        URL.createObjectURL(imageFiles[imageOrder[0]])
-    );
+    const [intervalIndex, setIntervalIndex] = useState(0);
+    const [isDeleting, setIsDeleting] = useState(false);
+    const fileIndex = imageOrder[orderIndex];
+    const currentFile = imageFiles[fileIndex];
 
-    // Update image URL when order index changes
-    useEffect(() => {
-        const fileIndex = imageOrder[orderIndex];
-        const url = URL.createObjectURL(imageFiles[fileIndex]);
-        setCurrentImageUrl(url);
-        return () => URL.revokeObjectURL(url);
-    }, [orderIndex, imageOrder, imageFiles]);
-
-    const next = useCallback(() => {
-        // Handle session intervals if in Schedule mode
-        if (sessionType === SessionType.Schedule && setCurrentIntervalIndex) {
-            if (currentIntervalIndex + 1 >= sessionIntervals.length) {
-                exit();
+    function next() {
+        if (isDeleting) return;
+        if (scheduled) {
+            if (selectedSchedule.intervalAt(intervalIndex + 1) === undefined) {
+                setRunApp(false);
                 return;
             }
-            setCurrentIntervalIndex(currentIntervalIndex + 1);
+            setIntervalIndex(intervalIndex + 1);
         }
-
-        // Handle image order
         if (orderIndex === imageOrder.length - 1) {
-            setImageOrder((imageOrder) => {
-                const newOrder = [...imageOrder, ...generateRandomOrder(imageFiles.length)];
-                // setOrderIndex is within setImageOrder so aysnc doesn't cause issues
-                setOrderIndex(orderIndex + 1);
-                return newOrder;
-            });
-        } else {
-            setOrderIndex(orderIndex + 1);
+            setImageOrder([...imageOrder, ...generateRandomOrder(imageFiles.length)]);
         }
-        // possible set counter to 0 here
-    }, [orderIndex]);
+        setOrderIndex(orderIndex + 1);
+    }
 
-    const prev = useCallback(() => {
-        if (orderIndex === 0) return;
-
-        // Revert to the previous interval if in Schedule mode
-        if (sessionType === SessionType.Schedule && setCurrentIntervalIndex) {
-            setCurrentIntervalIndex((prev) => (prev - 1 < 0 ? sessionIntervals.length - 1 : prev - 1));
-        }
+    function prev() {
+        if (isDeleting || orderIndex === 0) return;
+        if (scheduled) setIntervalIndex(Math.max(0, intervalIndex - 1));
         setOrderIndex(orderIndex - 1);
-    }, [orderIndex]);
+    }
 
-    const deleteCurrentImage = useCallback(async (): Promise<boolean> => {
-        const fileIndex = imageOrder[orderIndex];
-        const success = await deleteFile(fileIndex);
-        if (success) {
-            if (imageFiles.length <= 1) {
-                exit();
-                return true;
+    async function deleteCurrentImage() {
+        if (isDeleting) return;
+        setIsDeleting(true);
+        try {
+            if (!await deleteFile(fileIndex)) return;
+            if (imageFiles.length === 1) {
+                setRunApp(false);
+                return;
             }
-
-            // Update image order: remove all instances of deleted file and decrement higher values
-            const removedBeforeCurrent = imageOrder.slice(0, orderIndex).filter((idx) => idx === fileIndex).length;
-            const newOrder = imageOrder
-                .filter((idx) => idx !== fileIndex)
-                .map((idx) => (idx > fileIndex ? idx - 1 : idx));
-            const newIndex = orderIndex - removedBeforeCurrent;
-            setImageOrder((prevOrder) => {
-                setOrderIndex((_) => {
-                    return Math.max(0, Math.min(newIndex, prevOrder.length - 1));
-                });
-                return newOrder;
-            });
+            const remaining = imageOrder.filter(idx => idx !== fileIndex);
+            const newIndex = imageOrder.slice(0, orderIndex).filter(idx => idx !== fileIndex).length;
+            setImageOrder(remaining.map(idx => idx > fileIndex ? idx - 1 : idx));
+            setOrderIndex(Math.min(newIndex, remaining.length - 1));
+        } finally {
+            setIsDeleting(false);
         }
-        return success;
-    }, [orderIndex, imageOrder, deleteFile]);
+    }
 
-    const showImageInfo = useCallback((): string => {
-        const currentFile = imageFiles[imageOrder[orderIndex]];
-        const fullPath = currentFile.webkitRelativePath ? `${currentFile.webkitRelativePath}` : `${currentFile.name}`;
+    function showImageInfo() {
+        const fullPath = currentFile.webkitRelativePath || currentFile.name;
 
         return `File Information:
     - Name: ${fullPath}
     - Type: ${currentFile.type}
     - Size: ${(currentFile.size / (1024 * 1024)).toFixed(2)} MB
     - Last Modified: ${new Date(currentFile.lastModified).toLocaleString()}`;
-    }, [orderIndex]);
+    }
 
-    return {
-        currentImageUrl,
-        next,
-        prev,
-        deleteCurrentImage,
-        showImageInfo,
-    };
-};
+    return { currentFile, orderIndex, intervalIndex, isDeleting, next, prev, deleteCurrentImage, showImageInfo };
+}
 
 // Generate a random order of indices for an array of length
 function generateRandomOrder(length: number): number[] {

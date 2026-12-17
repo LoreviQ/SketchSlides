@@ -39,22 +39,28 @@ export async function getDatabase(): Promise<IDBDatabase> {
 export async function saveLastFolder(dirHandle: FileSystemDirectoryHandle): Promise<void> {
     // Store the folder handle in IndexedDB
     const db = await getDatabase();
-    const transaction = db.transaction([STORE_NAME], "readwrite");
-    const objectStore = transaction.objectStore(STORE_NAME);
-    await new Promise((resolve, reject) => {
-        const request = objectStore.put(dirHandle, "lastFolder");
-        request.onsuccess = () => resolve(request);
-        request.onerror = () => reject(request.error);
-    });
+    try {
+        await new Promise<void>((resolve, reject) => {
+            const transaction = db.transaction(STORE_NAME, "readwrite");
+            transaction.oncomplete = () => resolve();
+            transaction.onabort = () => reject(transaction.error);
+            transaction.objectStore(STORE_NAME).put(dirHandle, "lastFolder");
+        });
+    } finally {
+        db.close();
+    }
 }
 
 export async function getLastFolder(): Promise<FileSystemDirectoryHandle | null> {
     const db = await getDatabase();
-    const transaction = db.transaction([STORE_NAME], "readonly");
-    const objectStore = transaction.objectStore(STORE_NAME);
-    return new Promise((resolve, reject) => {
-        const request = objectStore.get("lastFolder");
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
-    });
+    try {
+        return await new Promise<FileSystemDirectoryHandle | null>((resolve, reject) => {
+            const transaction = db.transaction(STORE_NAME, "readonly");
+            const request = transaction.objectStore(STORE_NAME).get("lastFolder");
+            request.onsuccess = () => resolve(request.result ?? null);
+            request.onerror = () => reject(request.error);
+        });
+    } finally {
+        db.close();
+    }
 }

@@ -36,12 +36,13 @@ Try it now at [sketchslides.oliver.tj](https://sketchslides.oliver.tj)
 
 - Clone the repository
    ```bash
-   git clone https://github.com/olivertj/sketchslides
+   git clone https://github.com/LoreviQ/SketchSlides.git
+   cd SketchSlides
    ```
 
-- Install dependencies
+- Use Node.js 26 LTS and install the locked dependencies
    ```bash
-   npm install
+   npm ci --ignore-scripts
    ```
 
 - Run development server
@@ -59,7 +60,7 @@ Try it now at [sketchslides.oliver.tj](https://sketchslides.oliver.tj)
 1. **Select Your Images**
    - Click "Select Folder" (on supported browsers)
    - Or use "Select Files" to choose individual images
-   - Alternatively, drag and drop your images/folder
+   - Alternatively, drag and drop your images
 
 2. **Choose Session Type**
    - Fixed: Set consistent intervals (30s, 1min, 2min, or custom)
@@ -86,14 +87,35 @@ Try it now at [sketchslides.oliver.tj](https://sketchslides.oliver.tj)
 - `Space`: Pause/Resume
 - `Esc`: Exit slideshow
 
-## Technical Details
+## Privacy and file access
 
-Built with:
-- React 18
-- TypeScript
-- Vite
-- TailwindCSS
-- Workbox (for PWA functionality)
+Images stay on your device. SketchSlides displays raster images using temporary blob URLs and skips SVG documents. The app saves preferences in local storage and remembers the last folder handle in IndexedDB where supported. Browser permissions control access to that folder. Clearing site data removes these settings and the offline cache.
+
+Folder mode allows permanent deletion after confirmation and a write permission check. SketchSlides checks the size and modification time again before deleting. Files selected individually or dropped onto the page cannot be deleted from the app.
+
+## Development and deployment
+
+The app uses React 19, Vite 8, Tailwind CSS 4 and Workbox. TypeScript 6 is the newest release supported by the current [typescript-eslint toolchain](https://typescript-eslint.io/users/dependency-versions/). The scoped npm override updates Workbox’s transitive glob dependency to a patched release.
+
+Run the checks with Node.js 26 LTS installed.
+
+```sh
+npm run lint
+npm audit
+npx playwright install chromium --only-shell
+npm test
+```
+
+The Playwright tests build the production app and run it on loopback. They use synthetic images and isolated browser storage. To test a running container, set `SKETCHSLIDES_TEST_URL` to its URL.
+
+The Dockerfile builds a static site and a Go standard library file server. The final image runs as UID 65532 and serves only the build output. To test it locally, run the following commands.
+
+```sh
+docker build --build-arg SOURCE_COMMIT="$(git rev-parse HEAD)" -t sketchslides .
+docker run --rm --read-only --cap-drop=ALL --security-opt=no-new-privileges:true -p 127.0.0.1:8080:8080 sketchslides
+```
+
+In Coolify, deploy the root Dockerfile from `main` to internal port 8080 behind the HTTPS proxy. Enable the build-time `SOURCE_COMMIT` setting to display the revision in the footer. Set the custom Docker options to `--read-only --cap-drop=ALL --security-opt=no-new-privileges:true`. No application secrets, host port bindings or persistent volumes are needed.
 
 ## Contributing
 

@@ -1,4 +1,4 @@
-import { AppProvider } from "./contexts/AppContext";
+import { AppProvider } from "./contexts/Providers";
 import Settings from "./pages/Settings";
 import Slideshow from "./pages/Slideshow";
 import { useApp } from "./contexts/AppContext";

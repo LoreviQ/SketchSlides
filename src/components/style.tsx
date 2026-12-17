@@ -3,7 +3,7 @@ export function Hero() {
         <div className="flex flex-col justify-center">
             <div className="relative aspect-[3/1] max-h-52 overflow-hidden">
                 <div className="absolute inset-0 flex items-start">
-                <picture>
+                    <picture>
                         <source srcSet="/icons/sketchslides.webp" type="image/webp" />
                         <img
                             src="/icons/sketchslides.png"
@@ -14,11 +14,11 @@ export function Hero() {
                         />
                     </picture>
                 </div>
-                <div className="absolute inset-0 bg-gradient-to-b from-custom-dark from-0% via-transparent to-transparent" />
-                <div className="absolute inset-0 bg-gradient-to-l from-custom-dark from-0% via-transparent to-transparent" />
-                <div className="absolute inset-0 bg-gradient-to-r from-custom-dark from-0% via-transparent to-transparent" />
+                <div className="absolute inset-0 bg-linear-to-b from-custom-dark from-0% via-transparent to-transparent" />
+                <div className="absolute inset-0 bg-linear-to-l from-custom-dark from-0% via-transparent to-transparent" />
+                <div className="absolute inset-0 bg-linear-to-r from-custom-dark from-0% via-transparent to-transparent" />
                 <div className="absolute inset-0 flex items-center justify-center">
-                    <h1 className="pt-12 text-5xl sm:text-7xl font-bold text-center dark:text-white z-10 font-kalam text-stroke-1 text-stroke-black">
+                    <h1 className="pt-12 text-5xl sm:text-7xl font-bold text-center text-white z-10 font-kalam">
                         SketchSlides
                     </h1>
                 </div>

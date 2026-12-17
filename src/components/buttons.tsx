@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import {
     XMarkIcon,
@@ -21,7 +21,7 @@ interface ActionButtonProps {
 export function ActionButton({ onClick, label, colour }: ActionButtonProps) {
     return (
         <button
-            className={`w-full py-2 px-4 ${colour} text-white rounded-lg hover:bg-${colour}-700 transition`}
+            className={`w-full py-2 px-4 ${colour} text-white rounded-lg hover:brightness-110 transition`}
             onClick={onClick}
         >
             {label}
@@ -43,7 +43,7 @@ export function ToggleButton<T extends SessionType | FixedTime>({
 }: ToggleButtonProps<T>) {
     return (
         <button
-            className={`${fullWidth ? "flex-1" : ""} py-2 px-4 rounded-lg transition ${
+            className={`${fullWidth ? "flex-1" : ""} py-2 px-2 sm:px-4 rounded-lg transition ${
                 isSelected ? "bg-blue-600 text-white" : "bg-gray-700 text-white"
             }`}
             onClick={onClick}
@@ -164,12 +164,10 @@ interface IntervalGroupButtonProps {
     setTempSchedule: React.Dispatch<React.SetStateAction<CustomSchedule>>;
 }
 export function IntervalGroupButton({ interval, index, tempSchedule, setTempSchedule }: IntervalGroupButtonProps) {
-    const [isEditing, setIsEditing] = useState(false);
-    useEffect(() => {
-        setIsEditing(false);
-    }, [tempSchedule]);
+    const [editing, setEditing] = useState<CustomSchedule | null>(null);
+    const setIsEditing = (value: boolean) => setEditing(value ? tempSchedule : null);
 
-    if (isEditing) {
+    if (editing === tempSchedule) {
         return (
             <IntervalButtonEditableContent
                 interval={interval}
@@ -196,7 +194,7 @@ interface IntervalButtonContentProps {
     index: number;
     tempSchedule: CustomSchedule;
     setTempSchedule: React.Dispatch<React.SetStateAction<CustomSchedule>>;
-    setIsEditing: React.Dispatch<React.SetStateAction<boolean>>;
+    setIsEditing: (value: boolean) => void;
 }
 function IntervalButtonContent({
     interval,
@@ -246,6 +244,7 @@ function IntervalButtonContent({
                     </div>
                     <button
                         className="bg-transparent hover:bg-yellow-400/50 rounded-none relative"
+                        aria-label="Edit interval"
                         onClick={() => setIsEditing(true)}
                     >
                         <PencilIcon className="w-4 h-4 absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2" />
@@ -267,7 +266,7 @@ interface IntervalButtonEditableContentProps {
     index: number;
     tempSchedule: CustomSchedule;
     setTempSchedule: React.Dispatch<React.SetStateAction<CustomSchedule>>;
-    setIsEditing: React.Dispatch<React.SetStateAction<boolean>>;
+    setIsEditing: (value: boolean) => void;
 }
 function IntervalButtonEditableContent({
     interval,
@@ -279,14 +278,20 @@ function IntervalButtonEditableContent({
     const [tempInterval, setTempInterval] = useState(interval);
     const updateInterval = () => {
         const newIntervals = [...tempSchedule.intervals];
-        newIntervals[index!] = tempInterval;
-        setTempSchedule(new CustomSchedule(tempSchedule.title, newIntervals));
+        newIntervals[index] = tempInterval;
+        const schedule = new CustomSchedule(tempSchedule.title, newIntervals);
+        if (!schedule.isValid) {
+            alert("Enter a positive whole number of slides and a valid duration.");
+            return;
+        }
+        setTempSchedule(schedule);
         setIsEditing(false);
     };
     return (
         <div className="grid grid-cols-7 border border-gray-700 text-white">
             <input
                 type="number"
+                aria-label="Number of slides"
                 value={tempInterval.count}
                 onChange={(e) => setTempInterval(new IntervalGroup(tempInterval.interval, Number(e.target.value)))}
                 className="p-3 text-start col-span-2 bg-transparent"
@@ -295,6 +300,7 @@ function IntervalButtonEditableContent({
             <p className="p-3 text-start col-span-1">x</p>
             <input
                 type="number"
+                aria-label="Seconds per slide"
                 value={tempInterval.interval / 1000}
                 onChange={(e) => setTempInterval(new IntervalGroup(Number(e.target.value) * 1000, tempInterval.count))}
                 className="p-3 text-start col-span-2 bg-transparent"
@@ -302,6 +308,7 @@ function IntervalButtonEditableContent({
             />
             <button
                 className="bg-transparent col-span-2 hover:bg-green-600/50 rounded-none relative"
+                aria-label="Apply interval"
                 onClick={updateInterval}
             >
                 <CheckIcon className="w-4 h-4 absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2" />
@@ -336,12 +343,13 @@ export function NewIntervalButton({ tempSchedule, setTempSchedule }: NewInterval
 }
 
 interface SlideshowButtonProps {
+    label: string;
     onClick: () => void;
     Icon: React.ComponentType<{ className?: string }>;
     size?: "sm" | "md" | "lg" | "xl"; // Using preset sizes instead
     showBg?: boolean;
 }
-export function SlideshowButton({ onClick, Icon, size = "md", showBg = false }: SlideshowButtonProps) {
+export function SlideshowButton({ label, onClick, Icon, size = "md", showBg = false }: SlideshowButtonProps) {
     const sizeClasses = {
         sm: {
             p: "p-1",
@@ -362,6 +370,7 @@ export function SlideshowButton({ onClick, Icon, size = "md", showBg = false }: 
     };
     return (
         <button
+            aria-label={label}
             className={`${showBg ? "bg-black/50" : "bg-transparent"} text-white rounded-full ${
                 sizeClasses[size]["p"]
             } hover:bg-gray-700 border-none outline-none`}

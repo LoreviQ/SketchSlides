@@ -25,8 +25,9 @@ export class IntervalGroup {
         this.count = count;
     }
 
-    static fromObject(obj: any): IntervalGroup {
-        return new IntervalGroup(obj.interval, obj.count);
+    get isValid(): boolean {
+        return Number.isSafeInteger(this.count) && this.count > 0 &&
+            Number.isSafeInteger(this.interval) && this.interval > 0;
     }
 
     timeString(): string {
@@ -47,8 +48,21 @@ export class CustomSchedule {
         this.isDefault = isDefault;
     }
 
-    static fromObject(obj: any): CustomSchedule {
-        return new CustomSchedule(obj.title, obj.intervals, obj.isDefault);
+    static fromObject(value: unknown): CustomSchedule | null {
+        if (!value || typeof value !== "object" || !("title" in value) || typeof value.title !== "string" ||
+            !("intervals" in value) || !Array.isArray(value.intervals)) return null;
+        const intervals: IntervalGroup[] = [];
+        for (const group of value.intervals) {
+            if (!group || typeof group !== "object") return null;
+            intervals.push(new IntervalGroup(group.interval, group.count));
+        }
+        const schedule = new CustomSchedule(value.title, intervals);
+        return schedule.isValid ? schedule : null;
+    }
+
+    get isValid(): boolean {
+        return this.intervals.length > 0 && this.intervals.every(group => group.isValid) &&
+            Number.isFinite(new Date(this.totalTime).getTime());
     }
 
     get totalTime(): number {
@@ -68,18 +82,12 @@ export class CustomSchedule {
         return timeString;
     }
 
-    toIntervals(): number[] {
-        const intervals: number[] = [];
-        for (const intervalGroup of this.intervals) {
-            for (let i = 0; i < intervalGroup.count; i++) {
-                intervals.push(intervalGroup.interval);
-            }
+    // Look up a slide without allocating an array proportional to user-entered counts.
+    intervalAt(index: number): number | undefined {
+        for (const group of this.intervals) {
+            if (index < group.count) return group.interval;
+            index -= group.count;
         }
-        return intervals;
-    }
-
-    equals(other: CustomSchedule): boolean {
-        return this.title === other.title && JSON.stringify(this.intervals) === JSON.stringify(other.intervals);
     }
 }
 

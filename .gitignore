@@ -24,3 +24,8 @@ dist-ssr
 *.sw?
 
 .env.local
+.env
+.env.*
+!.env.example
+playwright-report/
+test-results/

@@ -11,12 +11,13 @@ import {
     IntervalGroupButton,
     NewIntervalButton,
 } from "../components/buttons";
+import { enableAlerts } from "../utils/alerts";
 import { formatFileSize } from "../utils/formatters";
 import { sessionTypeToDescription } from "../utils/session";
 import { useApp } from "../contexts/AppContext";
 import { DragAndDropOverlay, Hero } from "../components/style";
 
-export default function Settings({}) {
+export default function Settings() {
     const { preferences } = usePreferences();
     const { selectedFolder, handleFolderSelect, handleFileSelect, isDragging, setRunApp } = useApp();
 
@@ -25,18 +26,20 @@ export default function Settings({}) {
             alert("Please select a folder first");
             return;
         }
-        if (preferences.fixedTime === FixedTime.Other && preferences.customFixedTime === null) {
-            alert("Please enter a custom fixed time");
+        if (preferences.sessionType === SessionType.Fixed && preferences.fixedTime === FixedTime.Other &&
+            (!preferences.customFixedTime || !Number.isSafeInteger(preferences.customFixedTime * 1000))) {
+            alert("Please enter a positive custom time in seconds.");
             return;
         }
+        if (preferences.sessionType !== SessionType.Relaxed && !preferences.mute) enableAlerts();
         setRunApp(true);
     };
 
     return (
         <>
             {isDragging && <DragAndDropOverlay />}
-            <div className="w-screen flex justify-center px-6">
-                <div className="w-full h-screen max-w-2xl p-6 flex flex-col">
+            <div className="w-full flex justify-center sm:px-6">
+                <div className="w-full min-h-dvh max-w-2xl p-4 sm:p-6 flex flex-col gap-4">
                     <div className="flex-grow space-y-4">
                         <Hero />
                         {"showDirectoryPicker" in window ? (
@@ -57,7 +60,7 @@ export default function Settings({}) {
     );
 }
 
-function SessionToggle({}) {
+function SessionToggle() {
     const { preferences, updatePreferences } = usePreferences();
     const updateSessionType = preferenceUpdater("sessionType", updatePreferences);
     return (
@@ -96,7 +99,7 @@ function FolderDetails({ selectedFolder }: { selectedFolder: SelectedFolder | nu
     );
 }
 
-function SessionTypeCard({}) {
+function SessionTypeCard() {
     const { preferences } = usePreferences();
     let cardContent = (
         <div className="flex flex-col h-full items-center justify-center">
@@ -116,7 +119,7 @@ function SessionTypeCard({}) {
     return <div className="overflow-y-auto space-y-4 flex flex-col min-h-24">{cardContent}</div>;
 }
 
-function FixedCard({}) {
+function FixedCard() {
     const { preferences, updatePreferences } = usePreferences();
     const updateFixedTime = preferenceUpdater("fixedTime", updatePreferences);
     const updateCustomFixedTime = preferenceUpdater("customFixedTime", updatePreferences);
@@ -154,24 +157,19 @@ function FixedCard({}) {
     );
 }
 
-function ScheduleCard({}) {
+function ScheduleCard() {
     const { preferences, updatePreferences } = usePreferences();
     const updateSchedules = preferenceUpdater("schedules", updatePreferences);
-    const schedules = preferences.schedules.map((schedule) => CustomSchedule.fromObject(schedule));
+    const schedules = preferences.schedules;
     const { selectedSchedule, setSelectedSchedule } = useApp();
     const [showDetails, setShowDetails] = useState(false);
     const [isNarrowScreen, setIsNarrowScreen] = useState(window.innerWidth < 768);
     useEffect(() => {
-        setSelectedSchedule(schedules[0]);
-        checkWidth();
-        const handleResize = () => checkWidth();
+        const handleResize = () => setIsNarrowScreen(window.innerWidth < 768);
         window.addEventListener("resize", handleResize);
         return () => window.removeEventListener("resize", handleResize);
     }, []);
 
-    const checkWidth = () => {
-        setIsNarrowScreen(window.innerWidth < 768);
-    };
     if (isNarrowScreen) {
         return (
             <ScheduleCardNarrow
@@ -222,6 +220,7 @@ function ScheduleCardNarrow({
                 />
             ) : (
                 <ScheduleDetails
+                    key={schedules.indexOf(selectedSchedule)}
                     schedules={schedules}
                     selectedSchedule={selectedSchedule}
                     updateSchedules={updateSchedules}
@@ -252,6 +251,7 @@ function ScheduleCardWide({
                 updateSchedules={updateSchedules}
             />
             <ScheduleDetails
+                key={schedules.indexOf(selectedSchedule)}
                 schedules={schedules}
                 selectedSchedule={selectedSchedule}
                 updateSchedules={updateSchedules}
@@ -287,7 +287,7 @@ function ScheduleSelector({
         const updatedSchedules = schedules.filter((_, i) => i !== index);
         updateSchedules(updatedSchedules);
         // if deleted schedule is selected, select the default schedule
-        if (selectedSchedule.equals(scheduleToDelete)) {
+        if (selectedSchedule === scheduleToDelete) {
             setSelectedSchedule(schedules[0]);
         }
     };
@@ -303,7 +303,7 @@ function ScheduleSelector({
                     <ScheduleButton
                         key={index}
                         schedule={schedule}
-                        isSelected={selectedSchedule.equals(schedule)}
+                        isSelected={selectedSchedule === schedule}
                         narrowMode={narrowMode}
                         setter={() => setSelectedSchedule(schedule)}
                         deleter={() => deleteSchedule(index)}
@@ -330,23 +330,27 @@ interface ScheduleDetailsProps {
 }
 function ScheduleDetails({ schedules, selectedSchedule, updateSchedules, onSave }: ScheduleDetailsProps) {
     const [tempSchedule, setTempSchedule] = useState(selectedSchedule);
-    const intervals = tempSchedule.intervals.map((interval) => IntervalGroup.fromObject(interval));
+    const intervals = tempSchedule.intervals;
+    const { setSelectedSchedule } = useApp();
 
     const saveNewSchedule = () => {
-        schedules[schedules.findIndex((s) => s.equals(selectedSchedule))] = tempSchedule;
-        updateSchedules(schedules);
+        if (!tempSchedule.isValid) {
+            alert("Enter at least one valid interval.");
+            return;
+        }
+        updateSchedules(schedules.map(schedule => schedule === selectedSchedule ? tempSchedule : schedule));
+        setSelectedSchedule(tempSchedule);
+        onSave?.();
     };
-    useEffect(() => {
-        setTempSchedule(selectedSchedule);
-    }, [selectedSchedule]);
     return (
         <div className={`space-y-4`}>
             <div className="flex justify-center">
                 <input
+                    aria-label="Schedule name"
                     value={tempSchedule.title}
                     onChange={(e) => setTempSchedule(new CustomSchedule(e.target.value, intervals))}
                     disabled={tempSchedule.isDefault}
-                    className="text-xl font-medium text-white bg-transparent border-none outline-none focus:outline-none text-center"
+                    className="min-w-0 text-xl font-medium text-white bg-transparent border-none outline-none focus:outline-none text-center"
                 />
             </div>
             <div className="">
@@ -366,10 +370,7 @@ function ScheduleDetails({ schedules, selectedSchedule, updateSchedules, onSave 
             <div className="text-sm text-white">Total time: {tempSchedule.totalTimeString}</div>
             {!tempSchedule.isDefault && (
                 <ActionButton
-                    onClick={() => {
-                        saveNewSchedule();
-                        onSave?.();
-                    }}
+                    onClick={saveNewSchedule}
                     label="Save Changes"
                     colour="bg-green-700"
                 />
@@ -381,7 +382,7 @@ function ScheduleDetails({ schedules, selectedSchedule, updateSchedules, onSave 
 function Footer() {
     const version = import.meta.env.VITE_GIT_SHA || "X";
     return (
-        <div className="flex justify-between text-sm text-white items-center text-center">
+        <div className="flex flex-wrap gap-3 justify-center sm:justify-between text-sm text-white items-center text-center">
             <div>
                 Contact:{" "}
                 <a href="mailto:oliver.tj@oliver.tj" className="hover:underline">
@@ -396,11 +397,11 @@ function Footer() {
                         width="178"
                         height="36"
                         loading="lazy"
-                        className="h-9"
+                        className="h-9 w-auto"
                     />
                 </a>
             </div>
-            <div>Version 1.0.{version}</div>
+            <div>Version {version}</div>
         </div>
     );
 }

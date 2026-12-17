@@ -1,92 +1,37 @@
-import { useState, useEffect } from "react";
-import { timerAlerts } from "../utils/alerts";
-import { useToggle } from "./misc";
-import { SessionType, FixedTime } from "../types/session";
-import { fixedTimeToMS } from "../utils/session";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { playCountdown } from "../utils/alerts";
 
-export const INTERVAL_MS = 50;
+// SlideTimer is keyed by slide so repeated images also start a fresh timer.
+export function useTimer(duration: number, paused: boolean, muted: boolean, onComplete: () => void) {
+    const [elapsed, setElapsed] = useState(0);
+    const elapsedBeforePause = useRef(0);
+    const complete = useEffectEvent(onComplete);
+    const countdown = useEffectEvent((seconds: number) => {
+        if (!muted && seconds > 0 && seconds <= 3) playCountdown(seconds);
+    });
 
-interface TimerConfig {
-    currentImageUrl: string;
-    sessionType: SessionType;
-    fixedTime: FixedTime;
-    isMuted: boolean;
-    sessionIntervals: number[];
-    currentIntervalIndex: number;
-    onComplete: () => void;
-}
-
-interface TimerState {
-    counter: number;
-    ticksPerSlide: number;
-    isPaused: boolean;
-    togglePause: () => void;
-}
-
-export const useTimer = ({
-    currentImageUrl,
-    sessionType,
-    fixedTime,
-    isMuted,
-    sessionIntervals,
-    currentIntervalIndex,
-    onComplete,
-}: TimerConfig): TimerState => {
-    const getCurrentInterval = () => {
-        if (sessionType === SessionType.Schedule) {
-            return sessionIntervals[currentIntervalIndex];
-        }
-        return fixedTimeToMS(fixedTime);
-    };
-
-    const timeMS = getCurrentInterval();
-    const [counter, setCounter] = useState(0);
-    const [isPaused, togglePause] = useToggle(false);
-    const ticksPerSlide = timeMS / INTERVAL_MS;
-
-    // Timer
     useEffect(() => {
-        if (isPaused || sessionType === SessionType.Relaxed) {
-            return;
-        }
-        let timer: number | null = null;
-        timer = window.setInterval(() => {
-            setCounter((prev) => {
-                const next = prev + 1;
-                if (next >= ticksPerSlide) {
-                    onComplete();
-                    return 0;
-                }
-                return next;
-            });
-        }, INTERVAL_MS);
-
-        return () => clearInterval(timer);
-    }, [isPaused, isMuted, onComplete]);
-
-    // Sound alerts
-    useEffect(() => {
-        const remainingSeconds = ((ticksPerSlide - counter) * INTERVAL_MS) / 1000;
-        if (!isMuted) {
-            if (remainingSeconds <= 3.01 && remainingSeconds > 2.99) {
-                timerAlerts.threeSec();
-            } else if (remainingSeconds <= 2.01 && remainingSeconds > 1.99) {
-                timerAlerts.twoSec();
-            } else if (remainingSeconds <= 1.01 && remainingSeconds > 0.99) {
-                timerAlerts.oneSec();
+        if (paused) return;
+        const start = performance.now() - elapsedBeforePause.current;
+        let seconds = Math.ceil((duration - elapsedBeforePause.current) / 1000);
+        if (!elapsedBeforePause.current) countdown(seconds);
+        const timer = window.setInterval(() => {
+            const elapsed = performance.now() - start;
+            if (elapsed >= duration) {
+                clearInterval(timer);
+                complete();
+                return;
             }
-        }
-    }, [counter, isMuted]);
+            setElapsed(elapsed);
+            const remaining = Math.ceil((duration - elapsed) / 1000);
+            if (remaining !== seconds) countdown(remaining);
+            seconds = remaining;
+        }, 50);
+        return () => {
+            clearInterval(timer);
+            elapsedBeforePause.current = performance.now() - start;
+        };
+    }, [duration, paused]);
 
-    // Reset the timer when the image changes
-    useEffect(() => {
-        setCounter(0);
-    }, [currentImageUrl]);
-
-    return {
-        counter,
-        ticksPerSlide,
-        isPaused,
-        togglePause,
-    };
-};
+    return elapsed;
+}

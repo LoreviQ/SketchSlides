@@ -17,6 +17,7 @@ export const useKeyboardControls = (controls: KeyboardControls) => {
                     controls.onPrev?.();
                     break;
                 case " ":
+                    event.preventDefault();
                     controls.onPause?.();
                     break;
                 case "Escape":
