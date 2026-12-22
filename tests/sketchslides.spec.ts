@@ -166,6 +166,26 @@ test("file selection, inline validation and clear work without folder permission
     await expect(start).toBeDisabled();
 });
 
+test("the oliver.tj monitor can select a folder without a persistent directory handle", async ({ page, baseURL }) => {
+    // Keep both frames on HTTPS without making any live site requests.
+    await page.route("https://sketchslides.test/**", async route => {
+        const url = new URL(route.request().url());
+        const response = await route.fetch({ url: new URL(url.pathname + url.search, baseURL).href });
+        await route.fulfill({ response });
+    });
+    await page.route("https://oliver.tj/", route => route.fulfill({
+        contentType: "text/html",
+        body: '<iframe sandbox="allow-scripts allow-same-origin" src="https://sketchslides.test/"></iframe>',
+    }));
+    await page.goto("https://oliver.tj/");
+    const app = page.frameLocator("iframe");
+    const chooser = page.waitForEvent("filechooser");
+    await app.getByRole("button", { name: "Select Folder" }).click();
+    await (await chooser).setFiles("public/icons");
+    await expect(app.getByRole("status")).toContainText(/\d+ images/);
+    await expect(app.getByRole("button", { name: "Start" })).toBeEnabled();
+});
+
 test("relaxed sessions work without folder support or timer controls", async ({ page }) => {
     await page.addInitScript(() => { Reflect.deleteProperty(window, "showDirectoryPicker"); });
     await page.goto("/");

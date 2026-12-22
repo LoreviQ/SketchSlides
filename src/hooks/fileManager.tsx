@@ -40,6 +40,7 @@ export function useFileManager(runApp: boolean, setRunApp: (running: boolean) =>
 
     // Only restore on initial load. A slower scan must never replace a newer user selection.
     useEffect(() => {
+        if (window.top !== window) return;
         let active = true;
         async function restoreFolder() {
             try {
@@ -75,6 +76,9 @@ export function useFileManager(runApp: boolean, setRunApp: (running: boolean) =>
     }, [setRunApp]);
 
     const handleFolderSelect = async () => {
+        // The portfolio frame can read files selected for this session,
+        // but the persistent directory picker requires a top-level window.
+        if (window.top !== window) return pickFiles(true);
         const id = ++selectionId.current;
         setSelectionError("");
         setSelectionProgress("Reading folder…");
@@ -113,10 +117,11 @@ export function useFileManager(runApp: boolean, setRunApp: (running: boolean) =>
         setSelection(null);
     };
 
-    const handleFileSelect = () => {
+    const pickFiles = (folder: boolean) => {
         const input = document.createElement("input");
         input.type = "file";
         input.multiple = true;
+        input.webkitdirectory = folder;
         input.accept = Array.from(imageTypes).join(",");
         input.onchange = () => {
             const files = Array.from(input.files ?? []).filter(isImage);
@@ -190,6 +195,6 @@ export function useFileManager(runApp: boolean, setRunApp: (running: boolean) =>
 
     return {
         selectedFolder, imageFiles, isDragging, selectionProgress, selectionError,
-        handleFolderSelect, handleFileSelect, clearSelection, deleteFile,
+        handleFolderSelect, handleFileSelect: () => pickFiles(false), clearSelection, deleteFile,
     };
 }

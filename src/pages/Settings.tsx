@@ -114,7 +114,9 @@ export default function Settings() {
 function ImageSelection() {
     const { selectedFolder, handleFolderSelect, handleFileSelect, clearSelection, selectionProgress, selectionError } =
         useApp();
-    const canPickFolder = typeof window.showDirectoryPicker === "function";
+    const canPickFolder = window.top === window
+        ? typeof window.showDirectoryPicker === "function"
+        : "webkitdirectory" in HTMLInputElement.prototype;
     return (
         <section
             aria-label="Reference images"
